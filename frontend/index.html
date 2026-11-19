@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Campus Lost & Found Portal</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+    <!-- Header Navigation -->
+    <header class="navbar">
+        <div class="container nav-content">
+            <a href="index.html" class="logo">
+                <span class="logo-icon">🔍</span>
+                <span>Campus Lost & Found</span>
+            </a>
+
+            <div class="nav-actions">
+                <button id="themeToggle" class="theme-toggle" title="Toggle Theme" aria-label="Toggle Theme">
+                    <span id="themeIcon">🌙</span>
+                </button>
+                <div id="navAuthContainer">
+                    <!-- Populated dynamically by auth.js -->
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Hero Section -->
+    <section class="hero">
+        <div class="container">
+            <h1>Reuniting Campuses, One Item at a Time</h1>
+            <p>Report misplaced belongings, search items discovered across campus, or leverage Sentence Transformers AI to detect matching lost & found reports.</p>
+            <div class="hero-cta">
+                <button id="reportLostBtn" class="btn btn-danger">
+                    <span>📢</span> Report Lost Item
+                </button>
+                <button id="reportFoundBtn" class="btn btn-success">
+                    <span>🎁</span> Report Found Item
+                </button>
+            </div>
+        </div>
+    </section>
+
+    <!-- Main Content Area -->
+    <main class="container">
+        <!-- Status & View Filter Tabs -->
+        <div class="filter-tabs">
+            <button class="tab-btn active" data-tab="items" data-status="all">All Items</button>
+            <button class="tab-btn" data-tab="items" data-status="lost">Lost</button>
+            <button class="tab-btn" data-tab="items" data-status="found">Found</button>
+            <button class="tab-btn" data-tab="items" data-status="claimed">Claimed / Resolved</button>
+            <button class="tab-btn" data-tab="ai-matches" id="aiMatchesTabBtn">⚡ AI Matches</button>
+        </div>
+
+        <!-- Filter & Search Toolbar (for Browse mode) -->
+        <div id="browseToolbar" class="toolbar-section">
+            <div class="toolbar-grid">
+                <div class="input-group">
+                    <input type="text" id="searchInput" placeholder="Search by title, description, or campus location...">
+                </div>
+                <div class="input-group">
+                    <select id="categoryFilter">
+                        <option value="all">All Categories</option>
+                        <option value="Electronics">Electronics</option>
+                        <option value="ID Card">ID & Cards</option>
+                        <option value="Accessories">Accessories</option>
+                        <option value="Books">Books & Notebooks</option>
+                        <option value="Clothing">Clothing</option>
+                        <option value="Keys">Keys</option>
+                        <option value="Other">Other</option>
+                    </select>
+                </div>
+                <div class="input-group">
+                    <input type="text" id="locationFilter" placeholder="Filter by Location...">
+                </div>
+                <div>
+                    <button id="resetFiltersBtn" class="btn btn-outline btn-sm" style="width: 100%;">Reset</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Items Grid Container (Browse) -->
+        <div id="itemsGrid" class="items-grid">
+            <!-- Dynamically populated via app.js -->
+        </div>
+
+        <!-- AI Matches View Container -->
+        <div id="globalMatchesContainer" style="display: none; margin-bottom: 3rem;">
+            <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-lg); padding: 1.5rem; margin-bottom: 1.5rem;">
+                <h2 style="font-size: 1.25rem; font-weight: 700; margin-bottom: 0.5rem;">⚡ AI-Detected Campus Matches</h2>
+                <p style="color: var(--text-secondary); font-size: 0.9rem;">
+                    Powered by <code>all-MiniLM-L6-v2</code> embeddings. Matches are evaluated using semantic text cosine similarity (65%), category match (20%), and location overlap (15%). Matches assist human verification and do not automatically approve ownership.
+                </p>
+            </div>
+            <div id="globalMatchesList" style="display: flex; flex-direction: column; gap: 1rem;">
+                <!-- Populated dynamically via app.js -->
+            </div>
+        </div>
+    </main>
+
+    <!-- Report Lost / Found Modal -->
+    <div id="reportModal" class="modal-overlay">
+        <div class="modal-content">
+            <button class="modal-close" aria-label="Close modal">&times;</button>
+            <h2 id="reportModalTitle" class="modal-title">Report an Item</h2>
+            <form id="reportForm">
+                <input type="hidden" id="itemStatus" value="lost">
+
+                <div class="form-group">
+                    <label for="itemTitle">Item Title *</label>
+                    <input type="text" id="itemTitle" class="form-control" placeholder="e.g. Blue HydroFlask Bottle" required minlength="2">
+                </div>
+
+                <div class="form-group">
+                    <label for="itemCategory">Category *</label>
+                    <select id="itemCategory" class="form-control" required>
+                        <option value="Electronics">Electronics</option>
+                        <option value="ID Card">ID & Cards</option>
+                        <option value="Accessories">Accessories</option>
+                        <option value="Books">Books & Notebooks</option>
+                        <option value="Clothing">Clothing</option>
+                        <option value="Keys">Keys</option>
+                        <option value="Other">Other</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="itemLocation">Campus Location *</label>
+                    <input type="text" id="itemLocation" class="form-control" placeholder="e.g. Science Block Room 204 or Canteen" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="itemDate">Date Lost / Found</label>
+                    <input type="date" id="itemDate" class="form-control">
+                </div>
+
+                <div class="form-group">
+                    <label for="itemDescription">Detailed Description *</label>
+                    <textarea id="itemDescription" class="form-control" rows="3" placeholder="Provide distinct characteristics, color, marks, or stickers..." required minlength="5"></textarea>
+                </div>
+
+                <div class="form-group">
+                    <label for="itemImage">Upload Photo (Optional)</label>
+                    <input type="file" id="itemImage" class="form-control" accept="image/*">
+                </div>
+
+                <div class="form-group">
+                    <label for="itemContact">Contact Info (Email/Phone)</label>
+                    <input type="text" id="itemContact" class="form-control" placeholder="e.g. your_email@campus.edu or 555-0123">
+                </div>
+
+                <div style="display: flex; gap: 0.75rem; justify-content: flex-end; margin-top: 1.5rem;">
+                    <button type="button" class="btn btn-outline modal-cancel">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Submit Report</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Item Details Modal -->
+    <div id="detailsModal" class="modal-overlay">
+        <div class="modal-content">
+            <button class="modal-close" aria-label="Close modal">&times;</button>
+            <div id="detailsContent">
+                <!-- Dynamically populated -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Claim Item Modal -->
+    <div id="claimModal" class="modal-overlay">
+        <div class="modal-content">
+            <button class="modal-close" aria-label="Close modal">&times;</button>
+            <h2 class="modal-title">Claim This Item</h2>
+            <p style="font-size: 0.9rem; color: var(--text-secondary); margin-bottom: 1.25rem;">
+                Claiming: <strong id="claimItemTitle">Item</strong>
+            </p>
+            <form id="claimForm">
+                <input type="hidden" id="claimItemId">
+
+                <div class="form-group">
+                    <label for="claimantName">Your Full Name *</label>
+                    <input type="text" id="claimantName" class="form-control" required placeholder="Alex Mercer" minlength="2">
+                </div>
+
+                <div class="form-group">
+                    <label for="claimantContact">Contact Email / Phone *</label>
+                    <input type="text" id="claimantContact" class="form-control" required placeholder="alex@campus.edu" minlength="3">
+                </div>
+
+                <div class="form-group">
+                    <label for="proofDescription">Proof of Ownership / Distinct Identifiers *</label>
+                    <textarea id="proofDescription" class="form-control" rows="4" required placeholder="Describe hidden markings, lock screen wallpaper, serial numbers, or specific contents to verify ownership..." minlength="10"></textarea>
+                </div>
+
+                <p style="font-size: 0.8rem; color: var(--text-muted); margin-bottom: 1rem;">
+                    🔒 All claims are held for administrator verification. Submitting a claim does not automatically release an item.
+                </p>
+
+                <div style="display: flex; gap: 0.75rem; justify-content: flex-end;">
+                    <button type="button" class="btn btn-outline modal-cancel">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Submit Claim Request</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- AI Match Results Modal (Single Item) -->
+    <div id="matchModal" class="modal-overlay">
+        <div class="modal-content">
+            <button class="modal-close" aria-label="Close modal">&times;</button>
+            <h2 class="modal-title">⚡ AI Semantic Matches</h2>
+            <div id="matchResultsContainer">
+                <!-- Matches rendered dynamically -->
+            </div>
+            <div style="display: flex; justify-content: flex-end; margin-top: 1.5rem;">
+                <button type="button" class="btn btn-outline modal-cancel">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Floating Chat Assistant Widget -->
+    <button id="chatToggleBtn" class="chat-fab" title="Campus Search Assistant" aria-label="Open Assistant">
+        <span>💬</span>
+    </button>
+
+    <div id="chatDrawer" class="chat-drawer">
+        <div class="chat-header">
+            <span>🤖 Campus Search Assistant</span>
+            <button id="chatCloseBtn" class="chat-header-close">&times;</button>
+        </div>
+        <div id="chatMessages" class="chat-messages">
+            <div class="chat-bubble assistant">
+                Hello! I am the Campus Lost & Found Assistant. I can search our active database for misplaced or found items. What are you looking for?
+            </div>
+        </div>
+        <form id="chatForm" class="chat-input-bar">
+            <input type="text" id="chatInput" placeholder="e.g. AirPods in Library..." autocomplete="off">
+            <button type="submit" class="btn btn-primary btn-sm">Send</button>
+        </form>
+    </div>
+
+    <!-- Footer -->
+    <footer>
+        <div class="container">
+            <p>&copy; 2026 Campus Lost and Found Portal. Integrated with FastAPI & Sentence Transformers.</p>
+        </div>
+    </footer>
+
+    <!-- App Scripts -->
+    <script type="module" src="js/api.js"></script>
+    <script type="module" src="js/auth.js"></script>
+    <script type="module" src="js/app.js"></script>
+</body>
+</html>

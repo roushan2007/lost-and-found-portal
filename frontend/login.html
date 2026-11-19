@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sign In - Campus Lost & Found</title>
+    <link rel="stylesheet" href="css/style.css">
+    <style>
+        .auth-wrapper {
+            min-height: calc(100vh - 140px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 2rem 1rem;
+        }
+        .auth-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-lg);
+            width: 100%;
+            max-width: 440px;
+            padding: 2.25rem;
+            box-shadow: var(--shadow-lg);
+        }
+        .auth-tabs {
+            display: flex;
+            border-bottom: 1px solid var(--border-color);
+            margin-bottom: 1.5rem;
+        }
+        .auth-tab {
+            flex: 1;
+            padding: 0.75rem 0;
+            background: none;
+            border: none;
+            border-bottom: 2px solid transparent;
+            color: var(--text-secondary);
+            font-weight: 600;
+            cursor: pointer;
+            text-align: center;
+            transition: var(--transition);
+        }
+        .auth-tab.active {
+            color: var(--primary);
+            border-bottom-color: var(--primary);
+        }
+        .demo-box {
+            background: var(--primary-light);
+            border-radius: var(--radius-md);
+            padding: 0.85rem;
+            margin-top: 1.25rem;
+            font-size: 0.85rem;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Header Navigation -->
+    <header class="navbar">
+        <div class="container nav-content">
+            <a href="index.html" class="logo">
+                <span class="logo-icon">🔍</span>
+                <span>Campus Lost & Found</span>
+            </a>
+            <div class="nav-actions">
+                <button id="themeToggle" class="theme-toggle" title="Toggle Theme" aria-label="Toggle Theme">
+                    <span id="themeIcon">🌙</span>
+                </button>
+                <a href="index.html" class="btn btn-outline btn-sm">Back to Home</a>
+            </div>
+        </div>
+    </header>
+
+    <div class="auth-wrapper">
+        <div class="auth-card">
+            <!-- Tabs -->
+            <div class="auth-tabs">
+                <button id="loginTabBtn" class="auth-tab active">Sign In</button>
+                <button id="registerTabBtn" class="auth-tab">Register</button>
+            </div>
+
+            <!-- Login Form -->
+            <form id="loginForm">
+                <div class="form-group">
+                    <label for="loginEmail">Email Address</label>
+                    <input type="email" id="loginEmail" class="form-control" placeholder="name@campus.edu" required>
+                </div>
+                <div class="form-group">
+                    <label for="loginPassword">Password</label>
+                    <input type="password" id="loginPassword" class="form-control" placeholder="••••••••" required>
+                </div>
+                <button type="submit" id="loginSubmitBtn" class="btn btn-primary" style="width: 100%; margin-top: 1rem;">
+                    Sign In
+                </button>
+            </form>
+
+            <!-- Register Form -->
+            <form id="registerForm" style="display: none;">
+                <div class="form-group">
+                    <label for="regFullName">Full Name</label>
+                    <input type="text" id="regFullName" class="form-control" placeholder="Jane Doe" required>
+                </div>
+                <div class="form-group">
+                    <label for="regEmail">Campus Email</label>
+                    <input type="email" id="regEmail" class="form-control" placeholder="jane@campus.edu" required>
+                </div>
+                <div class="form-group">
+                    <label for="regPassword">Password</label>
+                    <input type="password" id="regPassword" class="form-control" placeholder="Choose a password" required>
+                </div>
+                <div class="form-group">
+                    <label for="regRole">Role</label>
+                    <select id="regRole" class="form-control">
+                        <option value="student">Student</option>
+                        <option value="staff">Staff</option>
+                        <option value="admin">Administrator</option>
+                    </select>
+                </div>
+                <button type="submit" id="regSubmitBtn" class="btn btn-primary" style="width: 100%; margin-top: 1rem;">
+                    Create Account
+                </button>
+            </form>
+
+            <!-- Demo Credentials Helper -->
+            <div class="demo-box">
+                <div style="font-weight: 600; margin-bottom: 0.35rem;">🚀 Quick Demo Credentials</div>
+                <div style="display: flex; gap: 0.5rem; margin-top: 0.5rem;">
+                    <button type="button" id="demoStudentBtn" class="btn btn-outline btn-sm" style="flex: 1;">Student Demo</button>
+                    <button type="button" id="demoAdminBtn" class="btn btn-outline btn-sm" style="flex: 1;">Admin Demo</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script type="module">
+        import { api } from "./js/api.js";
+        import { auth } from "./js/auth.js";
+        import { showToast } from "./js/app.js";
+
+        // Theme
+        const savedTheme = localStorage.getItem("app_theme") || "light";
+        document.documentElement.setAttribute("data-theme", savedTheme);
+        document.getElementById("themeIcon").textContent = savedTheme === "dark" ? "☀️" : "🌙";
+
+        document.getElementById("themeToggle").addEventListener("click", () => {
+            const current = document.documentElement.getAttribute("data-theme");
+            const next = current === "dark" ? "light" : "dark";
+            document.documentElement.setAttribute("data-theme", next);
+            localStorage.setItem("app_theme", next);
+            document.getElementById("themeIcon").textContent = next === "dark" ? "☀️" : "🌙";
+        });
+
+        // Tabs
+        const loginTabBtn = document.getElementById("loginTabBtn");
+        const registerTabBtn = document.getElementById("registerTabBtn");
+        const loginForm = document.getElementById("loginForm");
+        const registerForm = document.getElementById("registerForm");
+
+        loginTabBtn.addEventListener("click", () => {
+            loginTabBtn.classList.add("active");
+            registerTabBtn.classList.remove("active");
+            loginForm.style.display = "block";
+            registerForm.style.display = "none";
+        });
+
+        registerTabBtn.addEventListener("click", () => {
+            registerTabBtn.classList.add("active");
+            loginTabBtn.classList.remove("active");
+            loginForm.style.display = "none";
+            registerForm.style.display = "block";
+        });
+
+        // Demo buttons
+        document.getElementById("demoStudentBtn").addEventListener("click", () => {
+            document.getElementById("loginEmail").value = "student@campus.edu";
+            document.getElementById("loginPassword").value = "student123";
+        });
+
+        document.getElementById("demoAdminBtn").addEventListener("click", () => {
+            document.getElementById("loginEmail").value = "admin@campus.edu";
+            document.getElementById("loginPassword").value = "admin123";
+        });
+
+        // Login Handler
+        loginForm.addEventListener("submit", async (e) => {
+            e.preventDefault();
+            const btn = document.getElementById("loginSubmitBtn");
+            btn.disabled = true;
+            btn.textContent = "Signing In...";
+
+            try {
+                const email = document.getElementById("loginEmail").value;
+                const pass = document.getElementById("loginPassword").value;
+                const res = await api.login(email, pass);
+                auth.setSession(res.access_token, res.user);
+
+                if (res.user.role === "admin") {
+                    window.location.href = "admin.html";
+                } else {
+                    window.location.href = "index.html";
+                }
+            } catch (err) {
+                showToast(err.message || "Failed to sign in", "error");
+                btn.disabled = false;
+                btn.textContent = "Sign In";
+            }
+        });
+
+        // Register Handler
+        registerForm.addEventListener("submit", async (e) => {
+            e.preventDefault();
+            const btn = document.getElementById("regSubmitBtn");
+            btn.disabled = true;
+            btn.textContent = "Creating Account...";
+
+            try {
+                const name = document.getElementById("regFullName").value;
+                const email = document.getElementById("regEmail").value;
+                const pass = document.getElementById("regPassword").value;
+                const role = document.getElementById("regRole").value;
+
+                const res = await api.register(name, email, pass, role);
+                auth.setSession(res.access_token, res.user);
+
+                if (res.user.role === "admin") {
+                    window.location.href = "admin.html";
+                } else {
+                    window.location.href = "index.html";
+                }
+            } catch (err) {
+                showToast(err.message || "Failed to register", "error");
+                btn.disabled = false;
+                btn.textContent = "Create Account";
+            }
+        });
+    </script>
+</body>
+</html>

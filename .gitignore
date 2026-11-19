@@ -147,3 +147,25 @@ vite.config.ts.timestamp-*
 
 # Turbo Repo
 .turbo
+
+# Python & Backend
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+.venv/
+ENV/
+*.db
+*.sqlite3
+
+# Environment & Secrets
+.env
+.env.local
+backend/.env
+
+# Uploads
+backend/uploads/*
+!backend/uploads/.gitkeep

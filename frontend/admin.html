@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Dashboard - Campus Lost & Found</title>
+    <link rel="stylesheet" href="css/style.css">
+    <style>
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1.25rem;
+            margin: 2rem 0;
+        }
+        .stat-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-lg);
+            padding: 1.5rem;
+            box-shadow: var(--shadow-sm);
+        }
+        .stat-card .label {
+            font-size: 0.85rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            font-weight: 600;
+        }
+        .stat-card .value {
+            font-size: 2rem;
+            font-weight: 800;
+            color: var(--text-primary);
+            margin-top: 0.35rem;
+        }
+        .admin-table-container {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-lg);
+            overflow-x: auto;
+            margin-bottom: 2.5rem;
+            box-shadow: var(--shadow-sm);
+        }
+        .admin-table {
+            width: 100%;
+            border-collapse: collapse;
+            text-align: left;
+            font-size: 0.9rem;
+        }
+        .admin-table th {
+            background: var(--border-color);
+            color: var(--text-secondary);
+            padding: 0.85rem 1rem;
+            font-weight: 600;
+        }
+        .admin-table td {
+            padding: 1rem;
+            border-bottom: 1px solid var(--border-color);
+            color: var(--text-primary);
+        }
+        .admin-table tr:last-child td {
+            border-bottom: none;
+        }
+        .section-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 1rem;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Header Navigation -->
+    <header class="navbar">
+        <div class="container nav-content">
+            <a href="index.html" class="logo">
+                <span class="logo-icon">🛡️</span>
+                <span>Admin Operations Portal</span>
+            </a>
+            <div class="nav-actions">
+                <button id="themeToggle" class="theme-toggle" title="Toggle Theme">
+                    <span id="themeIcon">🌙</span>
+                </button>
+                <a href="index.html" class="btn btn-outline btn-sm">Public Portal</a>
+                <button id="adminLogoutBtn" class="btn btn-outline btn-sm">Logout</button>
+            </div>
+        </div>
+    </header>
+
+    <main class="container" style="padding-top: 1.5rem;">
+        <h1 style="font-size: 1.85rem; font-weight: 800;">Campus Overview & Moderation</h1>
+        <p style="color: var(--text-secondary); margin-top: 0.25rem;">Review reported items, verify ownership claims, and track resolution metrics.</p>
+
+        <!-- Stats Overview Cards -->
+        <div class="stats-grid">
+            <div class="stat-card">
+                <div class="label">Total Items</div>
+                <div id="statTotalItems" class="value">0</div>
+            </div>
+            <div class="stat-card">
+                <div class="label">Lost Items</div>
+                <div id="statLostItems" class="value" style="color: var(--lost-badge);">0</div>
+            </div>
+            <div class="stat-card">
+                <div class="label">Found Items</div>
+                <div id="statFoundItems" class="value" style="color: var(--found-badge);">0</div>
+            </div>
+            <div class="stat-card">
+                <div class="label">Pending Claims</div>
+                <div id="statPendingClaims" class="value" style="color: var(--warning);">0</div>
+            </div>
+            <div class="stat-card">
+                <div class="label">Resolved Items</div>
+                <div id="statResolvedItems" class="value" style="color: var(--resolved-badge);">0</div>
+            </div>
+        </div>
+
+        <!-- Claims Review Section -->
+        <div class="section-header">
+            <h2 style="font-size: 1.35rem; font-weight: 700;">Pending & Active Claims</h2>
+            <button id="refreshClaimsBtn" class="btn btn-outline btn-sm">🔄 Refresh</button>
+        </div>
+        <div class="admin-table-container">
+            <table class="admin-table">
+                <thead>
+                    <tr>
+                        <th>Item</th>
+                        <th>Claimant</th>
+                        <th>Contact</th>
+                        <th>Proof of Ownership</th>
+                        <th>Status</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="claimsTableBody">
+                    <tr>
+                        <td colspan="6" style="text-align: center; color: var(--text-muted); padding: 2rem;">Loading claims...</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Items Management Section -->
+        <div class="section-header">
+            <h2 style="font-size: 1.35rem; font-weight: 700;">Manage Reported Items</h2>
+            <button id="refreshItemsBtn" class="btn btn-outline btn-sm">🔄 Refresh</button>
+        </div>
+        <div class="admin-table-container">
+            <table class="admin-table">
+                <thead>
+                    <tr>
+                        <th>Title</th>
+                        <th>Category</th>
+                        <th>Type</th>
+                        <th>Location</th>
+                        <th>Date</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="itemsTableBody">
+                    <tr>
+                        <td colspan="6" style="text-align: center; color: var(--text-muted); padding: 2rem;">Loading items...</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer>
+        <div class="container">
+            <p>&copy; 2026 Campus Lost & Found Admin Portal.</p>
+        </div>
+    </footer>
+
+    <!-- Scripts -->
+    <script type="module">
+        import { api } from "./js/api.js";
+        import { auth } from "./js/auth.js";
+        import { showToast } from "./js/app.js";
+
+        // Admin Access Guard
+        auth.requireAdmin();
+
+        // Theme Setup
+        const savedTheme = localStorage.getItem("app_theme") || "light";
+        document.documentElement.setAttribute("data-theme", savedTheme);
+        document.getElementById("themeIcon").textContent = savedTheme === "dark" ? "☀️" : "🌙";
+
+        document.getElementById("themeToggle").addEventListener("click", () => {
+            const current = document.documentElement.getAttribute("data-theme");
+            const next = current === "dark" ? "light" : "dark";
+            document.documentElement.setAttribute("data-theme", next);
+            localStorage.setItem("app_theme", next);
+            document.getElementById("themeIcon").textContent = next === "dark" ? "☀️" : "🌙";
+        });
+
+        document.getElementById("adminLogoutBtn").addEventListener("click", () => {
+            auth.logout();
+        });
+
+        // Load Admin Metrics
+        async function loadStats() {
+            try {
+                ["statTotalItems", "statLostItems", "statFoundItems", "statPendingClaims", "statResolvedItems"]
+                    .forEach(id => { document.getElementById(id).textContent = "—"; });
+            } catch (err) {
+                console.error("Failed to load admin stats", err);
+            }
+        }
+
+        // Load Claims
+        async function loadClaims() {
+            const tbody = document.getElementById("claimsTableBody");
+            try {
+                const claims = await api.getAllClaims();
+                if (!claims || claims.length === 0) {
+                    tbody.innerHTML = `<tr><td colspan="6" style="text-align: center; color: var(--text-muted); padding: 2rem;">No claims submitted yet.</td></tr>`;
+                    return;
+                }
+
+                tbody.innerHTML = claims.map(c => `
+                    <tr>
+                        <td><strong>${escapeHtml(c.item_title)}</strong></td>
+                        <td>${escapeHtml(c.claimant_name)}</td>
+                        <td>${escapeHtml(c.claimant_contact)}</td>
+                        <td><div style="max-width: 280px; font-size: 0.85rem; color: var(--text-secondary);">Proof hidden until admin access is enforced by the API.</div></td>
+                        <td>
+                            <span style="font-size: 0.75rem; font-weight: 700; padding: 2px 8px; border-radius: 9999px; background: ${
+                                c.status === 'approved' ? 'var(--success)' : c.status === 'rejected' ? 'var(--danger)' : 'var(--warning)'
+                            }; color: #fff; text-transform: uppercase;">
+                                ${c.status}
+                            </span>
+                        </td>
+                        <td>
+                        ${c.status === 'pending' ? `
+                                <div style="display: flex; gap: 0.35rem;">
+                                    <button class="btn btn-success btn-sm btn-claim-action" data-id="${c.id}" data-action="approved">Approve</button>
+                                    <button class="btn btn-danger btn-sm btn-claim-action" data-id="${c.id}" data-action="rejected">Reject</button>
+                                </div>
+                            ` : `<span style="color: var(--text-muted); font-size: 0.85rem;">Completed</span>`}
+                        </td>
+                    </tr>
+                `).join("");
+
+                document.querySelectorAll(".btn-claim-action").forEach(btn => {
+                    btn.addEventListener("click", async () => {
+                        const id = btn.getAttribute("data-id");
+                        const action = btn.getAttribute("data-action");
+                        try {
+                            await api.updateClaimStatus(id, action);
+                            showToast(`Claim marked as ${action}!`);
+                            loadClaims();
+                            loadStats();
+                        } catch (err) {
+                            showToast(err.message || "Failed to update claim", "error");
+                        }
+                    });
+                });
+            } catch (err) {
+                tbody.innerHTML = `<tr><td colspan="6" style="text-align: center; color: var(--danger); padding: 2rem;">Error loading claims.</td></tr>`;
+            }
+        }
+
+        // Load Items for Moderation
+        async function loadItems() {
+            const tbody = document.getElementById("itemsTableBody");
+            try {
+                const items = await api.getItems();
+                if (!items || items.length === 0) {
+                    tbody.innerHTML = `<tr><td colspan="6" style="text-align: center; color: var(--text-muted); padding: 2rem;">No items currently in system.</td></tr>`;
+                    return;
+                }
+
+                tbody.innerHTML = items.map(i => `
+                    <tr>
+                        <td><strong>${escapeHtml(i.title)}</strong></td>
+                        <td>${escapeHtml(i.category)}</td>
+                        <td><span class="badge-status ${i.status === 'lost' ? 'badge-lost' : (i.status === 'found' ? 'badge-found' : 'badge-resolved')}" style="position: static;">${i.status}</span></td>
+                        <td>${escapeHtml(i.location)}</td>
+                        <td>${escapeHtml(i.date_event || 'N/A')}</td>
+                        <td>
+                            ${i.status !== 'resolved' ? `<button class="btn btn-outline btn-sm btn-resolve-item" data-id="${i.id}">Resolve</button>` : `<span style="color: var(--text-muted); font-size: 0.85rem;">Resolved</span>`}
+                        </td>
+                    </tr>
+                `).join("");
+
+                document.querySelectorAll(".btn-resolve-item").forEach(btn => {
+                    btn.addEventListener("click", async () => {
+                        const id = btn.getAttribute("data-id");
+                        try {
+                            await api.updateItem(id, { status: "resolved" });
+                            showToast("Item marked as resolved!");
+                            loadItems();
+                            loadStats();
+                        } catch (err) {
+                            showToast(err.message || "Failed to update item", "error");
+                        }
+                    });
+                });
+
+            } catch (err) {
+                tbody.innerHTML = `<tr><td colspan="6" style="text-align: center; color: var(--danger); padding: 2rem;">Error loading items.</td></tr>`;
+            }
+        }
+
+        function escapeHtml(str) {
+            if (!str) return "";
+            const div = document.createElement("div");
+            div.textContent = str;
+            return div.innerHTML;
+        }
+
+        document.getElementById("refreshClaimsBtn").addEventListener("click", loadClaims);
+        document.getElementById("refreshItemsBtn").addEventListener("click", loadItems);
+
+        // Initial fetch
+        loadStats();
+        loadClaims();
+        loadItems();
+    </script>
+</body>
+</html>
