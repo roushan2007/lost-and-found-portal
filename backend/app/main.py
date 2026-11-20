@@ -8,17 +8,16 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy.orm import Session
 from sqlalchemy import text
 
-from .database import engine, Base, get_db
-from .routers import items_router, claims_router, matches_router
+from .config import allowed_origins
+from .database import get_db
+from .routers import auth_router, items_router, claims_router, matches_router, admin_router
 from .schemas import HealthCheckResponse, SeedResponse
 from .seed import seed_database
 from .services.matching import get_sentence_transformer
+from .security import require_admin
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("app.main")
-
-# Ensure database tables exist
-Base.metadata.create_all(bind=engine)
 
 # Static files for uploaded images
 UPLOAD_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "uploads"))
@@ -44,10 +43,10 @@ app = FastAPI(
     lifespan=lifespan
 )
 
-# Enable CORS for local frontend development
+# Credentialed browser requests are restricted to explicitly configured frontend origins.
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=allowed_origins(),
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -60,6 +59,8 @@ app.mount("/uploads", StaticFiles(directory=UPLOAD_DIR), name="uploads")
 app.include_router(items_router, prefix="/api")
 app.include_router(claims_router, prefix="/api")
 app.include_router(matches_router, prefix="/api")
+app.include_router(auth_router, prefix="/api")
+app.include_router(admin_router, prefix="/api")
 
 
 @app.get("/", tags=["General"])
@@ -101,6 +102,6 @@ def health_check(db: Session = Depends(get_db)):
     status_code=status.HTTP_200_OK,
     tags=["Administration"]
 )
-def trigger_seed(db: Session = Depends(get_db)):
+def trigger_seed(db: Session = Depends(get_db), current_user=Depends(require_admin)):
     """Idempotently seed the SQLite database with realistic campus lost/found data."""
     return seed_database(db)

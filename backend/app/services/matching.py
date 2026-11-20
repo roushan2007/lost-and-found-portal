@@ -10,6 +10,13 @@ logger = logging.getLogger(__name__)
 
 # Global singleton model cache
 _model_instance: Optional[SentenceTransformer] = None
+MATCH_MIN_SCORE = float(os.getenv("MATCH_MIN_SCORE", "50"))
+MATCH_MIN_SEMANTIC_SIMILARITY = float(os.getenv("MATCH_MIN_SEMANTIC_SIMILARITY", "0.40"))
+
+if not 0 <= MATCH_MIN_SCORE <= 100:
+    raise RuntimeError("MATCH_MIN_SCORE must be between 0 and 100")
+if not 0 <= MATCH_MIN_SEMANTIC_SIMILARITY <= 1:
+    raise RuntimeError("MATCH_MIN_SEMANTIC_SIMILARITY must be between 0 and 1")
 
 
 def get_sentence_transformer(model_name: str = "all-MiniLM-L6-v2") -> SentenceTransformer:
@@ -72,9 +79,9 @@ def format_item_text(title: Optional[str], description: Optional[str]) -> str:
 def calculate_match_signals(lost_item, found_item, semantic_sim: float) -> Dict[str, Any]:
     """
     Calculate composite matching score combining:
-    - Semantic Text Similarity (65% weight)
+    - Semantic Text Similarity (70% weight)
     - Category Exact Match (20% weight)
-    - Campus Location Token Overlap (15% weight)
+    - Campus Location Token Overlap (10% weight)
     """
     # 1. Semantic Similarity
     sem_score = max(0.0, min(1.0, float(semantic_sim)))
@@ -89,8 +96,8 @@ def calculate_match_signals(lost_item, found_item, semantic_sim: float) -> Dict[
     loc_score = compute_location_similarity(lost_item.location, found_item.location)
 
     # 4. Composite Formula
-    # Final score = 0.65 * semantic + 0.20 * category + 0.15 * location
-    composite = (0.65 * sem_score) + (0.20 * category_score) + (0.15 * loc_score)
+    # This weighted signal is a ranking aid, not a probability of ownership.
+    composite = (0.70 * sem_score) + (0.20 * category_score) + (0.10 * loc_score)
     final_score = round(composite * 100, 2)  # 0.0 to 100.0
 
     return {
@@ -109,23 +116,44 @@ def calculate_match_signals(lost_item, found_item, semantic_sim: float) -> Dict[
     }
 
 
+def are_opposite_statuses(first, second) -> bool:
+    statuses = {(getattr(first, "status", None) or "").strip().lower(),
+                (getattr(second, "status", None) or "").strip().lower()}
+    return statuses == {"lost", "found"}
+
+
+def are_categories_compatible(first_category: Optional[str], second_category: Optional[str]) -> bool:
+    """Different specific categories are incompatible; Other/missing is unspecified."""
+    first_value = (first_category or "").strip().casefold()
+    second_value = (second_category or "").strip().casefold()
+    if not first_value or not second_value or "other" in {first_value, second_value}:
+        return True
+    return first_value == second_value
+
+
 def find_matches_for_item(
     target_item,
     candidate_items: list,
-    min_score: float = 30.0,
+    min_score: float = MATCH_MIN_SCORE,
     limit: int = 10
 ) -> List[Dict[str, Any]]:
     """
     Given a target item (lost or found) and a list of candidates of the opposite status,
     compute AI embeddings and return top ranked matches.
     """
-    if not target_item or not candidate_items:
+    if not target_item or not candidate_items or (target_item.status or "").lower() not in {"lost", "found"}:
+        return []
+
+    candidates = [candidate for candidate in candidate_items
+                  if are_opposite_statuses(target_item, candidate)
+                  and are_categories_compatible(target_item.category, candidate.category)]
+    if not candidates:
         return []
 
     model = get_sentence_transformer()
 
     target_text = format_item_text(target_item.title, target_item.description)
-    candidate_texts = [format_item_text(c.title, c.description) for c in candidate_items]
+    candidate_texts = [format_item_text(c.title, c.description) for c in candidates]
 
     # Batch embedding generation with L2 normalization
     target_emb = model.encode([target_text], convert_to_numpy=True, normalize_embeddings=True)
@@ -137,8 +165,10 @@ def find_matches_for_item(
     matches = []
     is_target_lost = (target_item.status or "").lower() == "lost"
 
-    for idx, candidate in enumerate(candidate_items):
+    for idx, candidate in enumerate(candidates):
         sem_sim = sim_matrix[idx]
+        if float(sem_sim) < MATCH_MIN_SEMANTIC_SIMILARITY:
+            continue
         lost_item = target_item if is_target_lost else candidate
         found_item = candidate if is_target_lost else target_item
 
@@ -154,13 +184,15 @@ def find_matches_for_item(
 def find_all_matches(
     lost_items: list,
     found_items: list,
-    min_score: float = 30.0,
+    min_score: float = MATCH_MIN_SCORE,
     limit: int = 20
 ) -> List[Dict[str, Any]]:
     """
     Compare all lost items against all found items using vectorized batch embeddings.
     Returns ranked pairs above the min_score threshold.
     """
+    lost_items = [item for item in lost_items if (item.status or "").lower() == "lost"]
+    found_items = [item for item in found_items if (item.status or "").lower() == "found"]
     if not lost_items or not found_items:
         return []
 
@@ -180,6 +212,10 @@ def find_all_matches(
     for i, lost_item in enumerate(lost_items):
         for j, found_item in enumerate(found_items):
             sem_sim = sim_matrix[i, j]
+            if float(sem_sim) < MATCH_MIN_SEMANTIC_SIMILARITY:
+                continue
+            if not are_categories_compatible(lost_item.category, found_item.category):
+                continue
             details = calculate_match_signals(lost_item, found_item, sem_sim)
             if details["final_score"] >= min_score:
                 matches.append(details)

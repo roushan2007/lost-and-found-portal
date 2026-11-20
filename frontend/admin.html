@@ -4,68 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Admin Dashboard - Campus Lost & Found</title>
-    <link rel="stylesheet" href="css/style.css">
-    <style>
-        .stats-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-            gap: 1.25rem;
-            margin: 2rem 0;
-        }
-        .stat-card {
-            background: var(--bg-card);
-            border: 1px solid var(--border-color);
-            border-radius: var(--radius-lg);
-            padding: 1.5rem;
-            box-shadow: var(--shadow-sm);
-        }
-        .stat-card .label {
-            font-size: 0.85rem;
-            color: var(--text-muted);
-            text-transform: uppercase;
-            font-weight: 600;
-        }
-        .stat-card .value {
-            font-size: 2rem;
-            font-weight: 800;
-            color: var(--text-primary);
-            margin-top: 0.35rem;
-        }
-        .admin-table-container {
-            background: var(--bg-card);
-            border: 1px solid var(--border-color);
-            border-radius: var(--radius-lg);
-            overflow-x: auto;
-            margin-bottom: 2.5rem;
-            box-shadow: var(--shadow-sm);
-        }
-        .admin-table {
-            width: 100%;
-            border-collapse: collapse;
-            text-align: left;
-            font-size: 0.9rem;
-        }
-        .admin-table th {
-            background: var(--border-color);
-            color: var(--text-secondary);
-            padding: 0.85rem 1rem;
-            font-weight: 600;
-        }
-        .admin-table td {
-            padding: 1rem;
-            border-bottom: 1px solid var(--border-color);
-            color: var(--text-primary);
-        }
-        .admin-table tr:last-child td {
-            border-bottom: none;
-        }
-        .section-header {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            margin-bottom: 1rem;
-        }
-    </style>
+    <link rel="stylesheet" href="css/style.css?v=20261120">
 </head>
 <body>
 
@@ -73,8 +12,8 @@
     <header class="navbar">
         <div class="container nav-content">
             <a href="index.html" class="logo">
-                <span class="logo-icon">🛡️</span>
-                <span>Admin Operations Portal</span>
+                <span class="logo-icon" aria-hidden="true">⌖</span>
+                <span>Lost &amp; Found <span class="admin-brand-suffix">/ Admin</span></span>
             </a>
             <div class="nav-actions">
                 <button id="themeToggle" class="theme-toggle" title="Toggle Theme">
@@ -86,38 +25,48 @@
         </div>
     </header>
 
-    <main class="container" style="padding-top: 1.5rem;">
-        <h1 style="font-size: 1.85rem; font-weight: 800;">Campus Overview & Moderation</h1>
-        <p style="color: var(--text-secondary); margin-top: 0.25rem;">Review reported items, verify ownership claims, and track resolution metrics.</p>
+    <main class="container admin-main">
+        <div class="admin-heading">
+            <div>
+                <span class="eyebrow">Campus operations</span>
+                <h1>Admin dashboard</h1>
+                <p>Review reports, verify ownership claims, and track resolutions.</p>
+            </div>
+        </div>
 
         <!-- Stats Overview Cards -->
         <div class="stats-grid">
             <div class="stat-card">
                 <div class="label">Total Items</div>
-                <div id="statTotalItems" class="value">0</div>
+                <div id="statTotalItems" class="value">…</div>
             </div>
             <div class="stat-card">
                 <div class="label">Lost Items</div>
-                <div id="statLostItems" class="value" style="color: var(--lost-badge);">0</div>
+                <div id="statLostItems" class="value" style="color: var(--lost-badge);">…</div>
             </div>
             <div class="stat-card">
                 <div class="label">Found Items</div>
-                <div id="statFoundItems" class="value" style="color: var(--found-badge);">0</div>
+                <div id="statFoundItems" class="value" style="color: var(--found-badge);">…</div>
+            </div>
+            <div class="stat-card">
+                <div class="label">Claimed Items</div>
+                <div id="statClaimedItems" class="value" style="color: var(--success);">…</div>
             </div>
             <div class="stat-card">
                 <div class="label">Pending Claims</div>
-                <div id="statPendingClaims" class="value" style="color: var(--warning);">0</div>
+                <div id="statPendingClaims" class="value" style="color: var(--warning);">…</div>
             </div>
             <div class="stat-card">
                 <div class="label">Resolved Items</div>
-                <div id="statResolvedItems" class="value" style="color: var(--resolved-badge);">0</div>
+                <div id="statResolvedItems" class="value" style="color: var(--resolved-badge);">…</div>
             </div>
         </div>
+        <p id="statsError" class="stats-error" role="alert" aria-live="polite" hidden></p>
 
         <!-- Claims Review Section -->
         <div class="section-header">
-            <h2 style="font-size: 1.35rem; font-weight: 700;">Pending & Active Claims</h2>
-            <button id="refreshClaimsBtn" class="btn btn-outline btn-sm">🔄 Refresh</button>
+            <h2>Claims review</h2>
+            <button id="refreshClaimsBtn" class="btn btn-outline btn-sm">Refresh claims</button>
         </div>
         <div class="admin-table-container">
             <table class="admin-table">
@@ -141,8 +90,8 @@
 
         <!-- Items Management Section -->
         <div class="section-header">
-            <h2 style="font-size: 1.35rem; font-weight: 700;">Manage Reported Items</h2>
-            <button id="refreshItemsBtn" class="btn btn-outline btn-sm">🔄 Refresh</button>
+            <h2>Reported items</h2>
+            <button id="refreshItemsBtn" class="btn btn-outline btn-sm">Refresh items</button>
         </div>
         <div class="admin-table-container">
             <table class="admin-table">
@@ -177,22 +126,12 @@
         import { api } from "./js/api.js";
         import { auth } from "./js/auth.js";
         import { showToast } from "./js/app.js";
+        import { loadAdminStats } from "./js/adminStats.mjs";
 
         // Admin Access Guard
-        auth.requireAdmin();
-
-        // Theme Setup
-        const savedTheme = localStorage.getItem("app_theme") || "light";
-        document.documentElement.setAttribute("data-theme", savedTheme);
-        document.getElementById("themeIcon").textContent = savedTheme === "dark" ? "☀️" : "🌙";
-
-        document.getElementById("themeToggle").addEventListener("click", () => {
-            const current = document.documentElement.getAttribute("data-theme");
-            const next = current === "dark" ? "light" : "dark";
-            document.documentElement.setAttribute("data-theme", next);
-            localStorage.setItem("app_theme", next);
-            document.getElementById("themeIcon").textContent = next === "dark" ? "☀️" : "🌙";
-        });
+        if (!await auth.requireAdmin()) {
+            throw new Error("Administrator authorization is required");
+        }
 
         document.getElementById("adminLogoutBtn").addEventListener("click", () => {
             auth.logout();
@@ -200,12 +139,9 @@
 
         // Load Admin Metrics
         async function loadStats() {
-            try {
-                ["statTotalItems", "statLostItems", "statFoundItems", "statPendingClaims", "statResolvedItems"]
-                    .forEach(id => { document.getElementById(id).textContent = "—"; });
-            } catch (err) {
-                console.error("Failed to load admin stats", err);
-            }
+            await loadAdminStats(api, document, () => {
+                window.location.href = "login.html?reason=session-expired";
+            });
         }
 
         // Load Claims
@@ -223,7 +159,7 @@
                         <td><strong>${escapeHtml(c.item_title)}</strong></td>
                         <td>${escapeHtml(c.claimant_name)}</td>
                         <td>${escapeHtml(c.claimant_contact)}</td>
-                        <td><div style="max-width: 280px; font-size: 0.85rem; color: var(--text-secondary);">Proof hidden until admin access is enforced by the API.</div></td>
+                        <td><div style="max-width: 280px; font-size: 0.85rem; color: var(--text-secondary);">${escapeHtml(c.proof_description || "No proof details supplied.")}</div></td>
                         <td>
                             <span style="font-size: 0.75rem; font-weight: 700; padding: 2px 8px; border-radius: 9999px; background: ${
                                 c.status === 'approved' ? 'var(--success)' : c.status === 'rejected' ? 'var(--danger)' : 'var(--warning)'

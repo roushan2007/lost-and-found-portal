@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Campus Lost & Found Portal</title>
-    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="css/style.css?v=20261120">
 </head>
 <body>
 
@@ -12,9 +12,15 @@
     <header class="navbar">
         <div class="container nav-content">
             <a href="index.html" class="logo">
-                <span class="logo-icon">🔍</span>
-                <span>Campus Lost & Found</span>
+                <span class="logo-icon" aria-hidden="true">⌖</span>
+                <span>Lost &amp; Found</span>
             </a>
+
+            <nav class="public-nav" aria-label="Main navigation">
+                <a id="navBrowseLink" href="#browse">Browse</a>
+                <button type="button" class="nav-view-link" id="navReportBtn">Report</button>
+                <button type="button" class="nav-view-link" id="navAiMatchesBtn">AI Matches</button>
+            </nav>
 
             <div class="nav-actions">
                 <button id="themeToggle" class="theme-toggle" title="Toggle Theme" aria-label="Toggle Theme">
@@ -30,21 +36,56 @@
     <!-- Hero Section -->
     <section class="hero">
         <div class="container">
-            <h1>Reuniting Campuses, One Item at a Time</h1>
-            <p>Report misplaced belongings, search items discovered across campus, or leverage Sentence Transformers AI to detect matching lost & found reports.</p>
-            <div class="hero-cta">
+            <div class="hero-content">
+                <span class="eyebrow">Campus community, connected</span>
+                <h1>Lost something?<br>Found something?<br><span>Let’s bring it back.</span></h1>
+                <p>Search campus reports, share what you’ve found, and use thoughtful matching signals to help belongings find their way home.</p>
+                <div class="hero-cta">
                 <button id="reportLostBtn" class="btn btn-danger">
-                    <span>📢</span> Report Lost Item
+                    <span aria-hidden="true">↗</span> Report Lost Item
                 </button>
                 <button id="reportFoundBtn" class="btn btn-success">
-                    <span>🎁</span> Report Found Item
+                    <span aria-hidden="true">＋</span> Report Found Item
                 </button>
+                </div>
+            </div>
+            <div id="browseToolbar" class="toolbar-section hero-search">
+                <div class="toolbar-grid">
+                    <div class="input-group">
+                        <input type="text" id="searchInput" placeholder="Search items, descriptions, or campus locations..." aria-label="Search campus item reports">
+                    </div>
+                    <div class="input-group">
+                        <select id="categoryFilter" aria-label="Filter by category">
+                            <option value="all">All Categories</option>
+                            <option value="Electronics">Electronics</option>
+                            <option value="ID Card">ID &amp; Cards</option>
+                            <option value="Accessories">Accessories</option>
+                            <option value="Books">Books &amp; Notebooks</option>
+                            <option value="Clothing">Clothing</option>
+                            <option value="Keys">Keys</option>
+                            <option value="Other">Other</option>
+                        </select>
+                    </div>
+                    <div class="input-group">
+                        <input type="text" id="locationFilter" placeholder="Campus location" aria-label="Filter by campus location">
+                    </div>
+                    <div>
+                        <button id="resetFiltersBtn" class="btn btn-outline btn-sm" style="width: 100%;">Reset</button>
+                    </div>
+                </div>
             </div>
         </div>
     </section>
 
     <!-- Main Content Area -->
-    <main class="container">
+    <main id="browse" class="container browse-main">
+        <div class="content-heading">
+            <div>
+                <span class="eyebrow">Browse campus reports</span>
+                <h2>Recently reported items</h2>
+                <p>Explore current reports shared by the campus community.</p>
+            </div>
+        </div>
         <!-- Status & View Filter Tabs -->
         <div class="filter-tabs">
             <button class="tab-btn active" data-tab="items" data-status="all">All Items</button>
@@ -54,33 +95,6 @@
             <button class="tab-btn" data-tab="ai-matches" id="aiMatchesTabBtn">⚡ AI Matches</button>
         </div>
 
-        <!-- Filter & Search Toolbar (for Browse mode) -->
-        <div id="browseToolbar" class="toolbar-section">
-            <div class="toolbar-grid">
-                <div class="input-group">
-                    <input type="text" id="searchInput" placeholder="Search by title, description, or campus location...">
-                </div>
-                <div class="input-group">
-                    <select id="categoryFilter">
-                        <option value="all">All Categories</option>
-                        <option value="Electronics">Electronics</option>
-                        <option value="ID Card">ID & Cards</option>
-                        <option value="Accessories">Accessories</option>
-                        <option value="Books">Books & Notebooks</option>
-                        <option value="Clothing">Clothing</option>
-                        <option value="Keys">Keys</option>
-                        <option value="Other">Other</option>
-                    </select>
-                </div>
-                <div class="input-group">
-                    <input type="text" id="locationFilter" placeholder="Filter by Location...">
-                </div>
-                <div>
-                    <button id="resetFiltersBtn" class="btn btn-outline btn-sm" style="width: 100%;">Reset</button>
-                </div>
-            </div>
-        </div>
-
         <!-- Items Grid Container (Browse) -->
         <div id="itemsGrid" class="items-grid">
             <!-- Dynamically populated via app.js -->
@@ -88,10 +102,10 @@
 
         <!-- AI Matches View Container -->
         <div id="globalMatchesContainer" style="display: none; margin-bottom: 3rem;">
-            <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-lg); padding: 1.5rem; margin-bottom: 1.5rem;">
-                <h2 style="font-size: 1.25rem; font-weight: 700; margin-bottom: 0.5rem;">⚡ AI-Detected Campus Matches</h2>
-                <p style="color: var(--text-secondary); font-size: 0.9rem;">
-                    Powered by <code>all-MiniLM-L6-v2</code> embeddings. Matches are evaluated using semantic text cosine similarity (65%), category match (20%), and location overlap (15%). Matches assist human verification and do not automatically approve ownership.
+            <div class="matches-intro">
+                <h2>AI match signals</h2>
+                <p>
+                    Powered by <code>all-MiniLM-L6-v2</code> embeddings. Candidates must have opposite lost/found status, compatible categories, and meet the configured semantic and weighted-score thresholds. The score combines semantic similarity (70%), category match (20%), and location overlap (10%); it is a ranking signal, not a probability or proof of ownership. Matches assist human review and never automatically approve claims.
                 </p>
             </div>
             <div id="globalMatchesList" style="display: flex; flex-direction: column; gap: 1rem;">
@@ -144,6 +158,7 @@
                 <div class="form-group">
                     <label for="itemImage">Upload Photo (Optional)</label>
                     <input type="file" id="itemImage" class="form-control" accept="image/*">
+                    <div id="itemImagePreview" class="upload-preview" hidden aria-live="polite"></div>
                 </div>
 
                 <div class="form-group">

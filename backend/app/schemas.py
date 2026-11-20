@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
-from typing import Optional, List
-from pydantic import BaseModel, Field, ConfigDict
+from typing import Optional, List, Literal
+from pydantic import BaseModel, EmailStr, Field, ConfigDict
 
 
 # Health Check Schema
@@ -8,6 +8,37 @@ class HealthCheckResponse(BaseModel):
     status: str
     database: str
     timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+
+class UserPublic(BaseModel):
+    id: int
+    email: str
+    full_name: str
+    role: Literal["user", "admin"]
+
+
+class RegisterRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    email: EmailStr
+    full_name: str = Field(..., min_length=2, max_length=100)
+    password: str = Field(..., min_length=12, max_length=128)
+
+
+class LoginRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    email: EmailStr
+    password: str = Field(..., min_length=1, max_length=128)
+
+
+class AuthResponse(BaseModel):
+    user: UserPublic
+    csrf_token: str
+
+
+class CurrentUserResponse(AuthResponse):
+    pass
 
 
 # Item Schemas
@@ -23,7 +54,7 @@ class ItemBase(BaseModel):
 
 
 class ItemCreate(ItemBase):
-    pass
+    status: str = Field(..., pattern="^(lost|found)$", description="New reports must be lost or found")
 
 
 class ItemUpdate(BaseModel):
@@ -115,3 +146,12 @@ class SeedResponse(BaseModel):
     claims_seeded: int
     claims_skipped: int
     message: str
+
+
+class AdminStatisticsResponse(BaseModel):
+    total_items: int
+    lost_items: int
+    found_items: int
+    claimed_items: int
+    resolved_items: int
+    pending_claims: int

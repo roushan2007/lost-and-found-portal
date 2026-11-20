@@ -1,5 +1,5 @@
 from datetime import datetime, timezone
-from sqlalchemy import Column, Integer, String, Text, DateTime, ForeignKey, Boolean
+from sqlalchemy import Column, Integer, String, Text, DateTime, ForeignKey, Boolean, Index, text
 from sqlalchemy.orm import relationship
 from .database import Base
 
@@ -10,16 +10,31 @@ def utc_now():
 
 class User(Base):
     __tablename__ = "users"
+    __table_args__ = (Index("uq_users_email_lower", text("lower(trim(email))"), unique=True),)
 
     id = Column(Integer, primary_key=True, index=True)
     email = Column(String(255), unique=True, index=True, nullable=False)
     full_name = Column(String(100), nullable=False)
     hashed_password = Column(String(255), nullable=False)
-    role = Column(String(20), default="student")  # 'student', 'staff', 'admin'
+    role = Column(String(20), nullable=False, default="user")  # 'user' or 'admin'
     created_at = Column(DateTime, default=utc_now)
 
     items = relationship("Item", back_populates="reporter")
     claims = relationship("Claim", back_populates="claimant")
+    sessions = relationship("UserSession", back_populates="user", cascade="all, delete-orphan")
+
+
+class UserSession(Base):
+    __tablename__ = "user_sessions"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    token_hash = Column(String(64), nullable=False, unique=True, index=True)
+    created_at = Column(DateTime, nullable=False, default=utc_now)
+    expires_at = Column(DateTime, nullable=False, index=True)
+    revoked_at = Column(DateTime, nullable=True)
+
+    user = relationship("User", back_populates="sessions")
 
 
 class Item(Base):
@@ -53,6 +68,7 @@ class Claim(Base):
     claimant_contact = Column(String(150), nullable=False)
     proof_description = Column(Text, nullable=False)  # Identification proofs, distinct marks, serial numbers
     status = Column(String(20), default="pending")  # 'pending', 'approved', 'rejected'
+    previous_item_status = Column(String(20), nullable=True)
     created_at = Column(DateTime, default=utc_now)
     updated_at = Column(DateTime, default=utc_now, onupdate=utc_now)
 

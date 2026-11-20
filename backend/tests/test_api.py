@@ -3,12 +3,26 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
 
 from app.database import Base
-from app.models import Item, Claim
+from app.models import Item, Claim, User
+from app.routers.items import create_item as create_item_route
 from app.schemas import ItemCreate, ItemUpdate, ClaimCreate, ClaimStatusUpdate
 from app.main import root, health_check, trigger_seed
 from app.routers.items import list_items, create_item, get_item, update_item, get_item_claims
 from app.routers.claims import list_claims, submit_claim, get_claim, update_claim_status
 from app.seed import seed_database
+
+
+def make_test_user(db, role="user"):
+    user = db.query(User).filter(User.role == role).first()
+    if user is None:
+        user = User(email=f"{role}@test.local", full_name="Test Account", hashed_password="not-used", role=role)
+        db.add(user)
+        db.commit()
+    return user
+
+
+def create_item(*, item_in, db):
+    return create_item_route(item_in=item_in, db=db, current_user=make_test_user(db))
 
 # In-memory SQLite database for isolated test execution
 TEST_DATABASE_URL = "sqlite:///:memory:"
@@ -96,7 +110,7 @@ def test_update_item(db):
     )
 
     update_payload = ItemUpdate(status="resolved", contact_info="retrieved@campus.edu")
-    updated = update_item(item_id=item["id"], item_update=update_payload, db=db)
+    updated = update_item(item_id=item["id"], item_update=update_payload, db=db, current_user=make_test_user(db, "admin"))
     assert updated["status"] == "resolved"
     assert updated["contact_info"] == "retrieved@campus.edu"
 
@@ -185,7 +199,8 @@ def test_claim_submission_and_relationship(db):
             claimant_contact="evans@campus.edu",
             proof_description="Engraved with initials 'A&E 2018' on the interior band."
         ),
-        db=db
+        db=db,
+        current_user=make_test_user(db)
     )
     assert claim["id"] is not None
     assert claim["item_id"] == item["id"]
@@ -211,7 +226,8 @@ def test_claim_submission_and_relationship(db):
     updated_claim = update_claim_status(
         claim_id=claim["id"],
         status_update=ClaimStatusUpdate(status="approved"),
-        db=db
+        db=db,
+        current_user=make_test_user(db, "admin")
     )
     assert updated_claim["status"] == "approved"
 
@@ -253,6 +269,6 @@ def test_database_seed_and_idempotency(db):
 
 def test_trigger_seed_api_endpoint(db):
     """Verify POST /api/seed endpoint invokes seed cleanly."""
-    res = trigger_seed(db=db)
+    res = trigger_seed(db=db, current_user=make_test_user(db, "admin"))
     assert res["status"] == "success"
     assert res["items_seeded"] == 14

@@ -1,74 +1,94 @@
-// Authentication helper module
+import { api } from "./api.js";
+
+let currentUser = null;
+let initialized = false;
+
+function escapeHtml(value) {
+    const element = document.createElement("div");
+    element.textContent = value == null ? "" : String(value);
+    return element.innerHTML;
+}
+
 export const auth = {
-    getToken() {
-        return localStorage.getItem("auth_token");
-    },
-
-    getUser() {
+    async initialize() {
+        if (initialized) return currentUser;
         try {
-            return JSON.parse(localStorage.getItem("user_info")) || null;
+            const result = await api.getCurrentUser();
+            currentUser = result.user;
+            api.setCsrfToken(result.csrf_token);
         } catch {
-            return null;
+            currentUser = null;
+            api.setCsrfToken(null);
         }
+        initialized = true;
+        return currentUser;
     },
 
-    setSession(token, user) {
-        localStorage.setItem("auth_token", token);
-        localStorage.setItem("user_info", JSON.stringify(user));
+    setSession(user, csrfToken) {
+        currentUser = user;
+        api.setCsrfToken(csrfToken);
+        initialized = true;
     },
 
     clearSession() {
-        localStorage.removeItem("auth_token");
-        localStorage.removeItem("user_info");
+        currentUser = null;
+        api.setCsrfToken(null);
+        initialized = false;
+    },
+
+    getUser() {
+        return currentUser;
     },
 
     isAuthenticated() {
-        return !!this.getToken();
+        return Boolean(currentUser);
     },
 
     isAdmin() {
-        const user = this.getUser();
-        return user && user.role === "admin";
+        return currentUser?.role === "admin";
     },
 
-    logout() {
-        this.clearSession();
-        window.location.href = "login.html";
-    },
-
-    requireAdmin() {
-        if (!this.isAdmin()) {
-            alert("Administrator privileges are required to access this dashboard.");
+    async logout() {
+        try {
+            await api.logout();
+        } finally {
+            this.clearSession();
             window.location.href = "login.html";
         }
+    },
+
+    async requireAdmin() {
+        await this.initialize();
+        if (!this.isAuthenticated()) {
+            window.location.href = "login.html?reason=session-expired";
+            return false;
+        }
+        if (!this.isAdmin()) {
+            window.location.href = "login.html?reason=admin-required";
+            return false;
+        }
+        return true;
     },
 
     updateNavAuth() {
         const navAuthContainer = document.getElementById("navAuthContainer");
         if (!navAuthContainer) return;
 
-        const user = this.getUser();
+        const user = currentUser;
         if (user) {
             navAuthContainer.innerHTML = `
-                <div style="display: flex; align-items: center; gap: 0.75rem;">
-                    <span style="font-size: 0.875rem; color: var(--text-secondary);">
-                        👋 <strong>${user.full_name || user.email}</strong>
-                        ${user.role === 'admin' ? '<span style="font-size:0.7rem; background: var(--primary); color:#fff; padding: 2px 6px; border-radius: 4px; margin-left: 4px;">ADMIN</span>' : ''}
+                <div class="nav-user">
+                    <span class="nav-user-name">
+                        <strong>${escapeHtml(user.full_name || user.email)}</strong>
+                        ${user.role === "admin" ? '<span class="nav-role-badge">Admin</span>' : ""}
                     </span>
-                    ${user.role === 'admin' ? '<a href="admin.html" class="btn btn-outline btn-sm">Admin Panel</a>' : ''}
+                    ${user.role === "admin" ? '<a href="admin.html" class="btn btn-outline btn-sm">Admin</a>' : ""}
                     <button id="logoutBtn" class="btn btn-outline btn-sm">Logout</button>
                 </div>
             `;
-            const logoutBtn = document.getElementById("logoutBtn");
-            if (logoutBtn) {
-                logoutBtn.addEventListener("click", () => this.logout());
-            }
+            document.getElementById("logoutBtn")?.addEventListener("click", () => this.logout());
         } else {
-            navAuthContainer.innerHTML = `
-                <a href="login.html" class="btn btn-primary btn-sm">Sign In / Register</a>
-            `;
+            navAuthContainer.innerHTML = '<a href="login.html" class="btn btn-primary btn-sm">Sign in</a>';
         }
     }
 };
-
-window.auth = auth;

@@ -1,4 +1,3 @@
-from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
@@ -6,13 +5,14 @@ from ..database import get_db
 from ..models import Item
 from ..schemas import ItemMatchesResponse, GlobalMatchesResponse, MatchDetail
 from ..services.matching import find_matches_for_item, find_all_matches
+from ..services.matching import MATCH_MIN_SCORE
 
 router = APIRouter(prefix="/matches", tags=["AI Matching"])
 
 
 @router.get("/", response_model=GlobalMatchesResponse)
 def get_global_matches(
-    min_score: float = Query(30.0, ge=0.0, le=100.0, description="Minimum confidence score threshold (0-100)"),
+    min_score: float = Query(MATCH_MIN_SCORE, ge=0.0, le=100.0, description="Minimum weighted match score (0-100; not a probability)"),
     limit: int = Query(20, ge=1, le=100, description="Maximum number of ranked pairs to return"),
     db: Session = Depends(get_db)
 ):
@@ -20,7 +20,7 @@ def get_global_matches(
     Compare all lost reports against all found reports in the system using Sentence Transformers.
     Returns ranked pairs with semantic similarity, category match, and location signals.
     """
-    min_score_val = min_score if isinstance(min_score, (int, float)) else 30.0
+    min_score_val = min_score if isinstance(min_score, (int, float)) else MATCH_MIN_SCORE
     limit_val = limit if isinstance(limit, int) else 20
 
     lost_items = db.query(Item).filter(Item.status == "lost", Item.is_approved == True).all()
@@ -51,7 +51,7 @@ def get_global_matches(
 @router.get("/{item_id}", response_model=ItemMatchesResponse)
 def get_item_matches(
     item_id: int,
-    min_score: float = Query(30.0, ge=0.0, le=100.0, description="Minimum confidence score threshold (0-100)"),
+    min_score: float = Query(MATCH_MIN_SCORE, ge=0.0, le=100.0, description="Minimum weighted match score (0-100; not a probability)"),
     limit: int = Query(10, ge=1, le=50, description="Maximum matches to return"),
     db: Session = Depends(get_db)
 ):
@@ -60,7 +60,7 @@ def get_item_matches(
     - If target item is 'lost', compares against all approved 'found' items.
     - If target item is 'found', compares against all approved 'lost' items.
     """
-    min_score_val = min_score if isinstance(min_score, (int, float)) else 30.0
+    min_score_val = min_score if isinstance(min_score, (int, float)) else MATCH_MIN_SCORE
     limit_val = limit if isinstance(limit, int) else 10
 
     target = db.query(Item).filter(Item.id == item_id).first()
@@ -70,15 +70,19 @@ def get_item_matches(
             detail=f"Item with ID {item_id} not found"
         )
 
-    # Determine opposite type
     target_status = (target.status or "").lower()
     if target_status == "lost":
         opposite_status = "found"
     elif target_status == "found":
         opposite_status = "lost"
     else:
-        # If item is already claimed or resolved, we can still match against candidates
-        opposite_status = "found"
+        return {
+            "target_item_id": target.id,
+            "target_item_title": target.title,
+            "target_item_status": target.status,
+            "matches_count": 0,
+            "matches": [],
+        }
 
     candidates = db.query(Item).filter(
         Item.status == opposite_status,

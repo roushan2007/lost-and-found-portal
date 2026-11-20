@@ -3,21 +3,31 @@
 // separately, for example: https://api.example.edu/api
 const API_BASE_URL = (window.API_BASE_URL || (
     window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1"
-        ? "http://127.0.0.1:8000/api"
+        ? `${window.location.protocol}//${window.location.hostname}:8000/api`
         : "/api"
 )).replace(/\/$/, "");
+let csrfToken = null;
+
+function setCsrfToken(token) {
+    csrfToken = token || null;
+}
 
 async function request(endpoint, options = {}) {
     const headers = {
         ...(options.headers || {})
     };
+    const method = (options.method || "GET").toUpperCase();
 
     if (!(options.body instanceof FormData)) {
         headers["Content-Type"] = "application/json";
     }
+    if (!["GET", "HEAD", "OPTIONS"].includes(method) && csrfToken) {
+        headers["X-CSRF-Token"] = csrfToken;
+    }
 
     const config = {
         ...options,
+        credentials: "include",
         headers
     };
 
@@ -27,7 +37,9 @@ async function request(endpoint, options = {}) {
 
         if (!response.ok) {
             const errorMsg = data.detail || data.message || `HTTP error ${response.status}`;
-            throw new Error(errorMsg);
+            const error = new Error(errorMsg);
+            error.status = response.status;
+            throw error;
         }
 
         return data;
@@ -38,6 +50,30 @@ async function request(endpoint, options = {}) {
 }
 
 export const api = {
+    setCsrfToken,
+
+    async register(fullName, email, password) {
+        return request("/auth/register", {
+            method: "POST",
+            body: JSON.stringify({ full_name: fullName, email, password })
+        });
+    },
+
+    async login(email, password) {
+        return request("/auth/login", {
+            method: "POST",
+            body: JSON.stringify({ email, password })
+        });
+    },
+
+    async getCurrentUser() {
+        return request("/auth/me");
+    },
+
+    async logout() {
+        return request("/auth/logout", { method: "POST" });
+    },
+
     getImageUrl(imageUrl) {
         if (!imageUrl) return null;
         return new URL(imageUrl, `${API_BASE_URL}/`).href;
@@ -65,6 +101,10 @@ export const api = {
         return request(`/items/${id}`);
     },
 
+    async getMyItems() {
+        return request("/items/mine");
+    },
+
     async createItem(itemData) {
         return request("/items/", {
             method: "POST",
@@ -82,12 +122,15 @@ export const api = {
     },
 
     // AI Semantic Matching
-    async getItemMatches(itemId, minScore = 30.0) {
-        return request(`/matches/${itemId}?min_score=${minScore}`);
+    async getItemMatches(itemId, minScore = null) {
+        const query = minScore == null ? "" : `?min_score=${encodeURIComponent(minScore)}`;
+        return request(`/matches/${itemId}${query}`);
     },
 
-    async getGlobalMatches(minScore = 30.0, limit = 20) {
-        return request(`/matches/?min_score=${minScore}&limit=${limit}`);
+    async getGlobalMatches(minScore = null, limit = 20) {
+        const params = new URLSearchParams({ limit: String(limit) });
+        if (minScore != null) params.set("min_score", String(minScore));
+        return request(`/matches/?${params}`);
     },
 
     // Claims
@@ -100,6 +143,10 @@ export const api = {
 
     async getItemClaims(itemId) {
         return request(`/items/${itemId}/claims`);
+    },
+
+    async getMyClaims() {
+        return request("/claims/mine");
     },
 
     async getAllClaims(filters = {}) {
@@ -115,6 +162,10 @@ export const api = {
             method: "PATCH",
             body: JSON.stringify({ status })
         });
+    },
+
+    async getAdminStats() {
+        return request("/admin/stats");
     },
 
     async updateItem(itemId, itemData) {

@@ -7,8 +7,9 @@ from sqlalchemy.orm import Session
 from sqlalchemy import or_, desc
 
 from ..database import get_db
-from ..models import Item
+from ..models import Claim, Item, User
 from ..schemas import ItemCreate, ItemUpdate, ItemResponse, ClaimResponse
+from ..security import get_current_user, require_admin
 
 router = APIRouter(prefix="/items", tags=["Items"])
 
@@ -16,7 +17,7 @@ UPLOAD_FOLDER = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 
 
-def _item_to_response(item: Item) -> dict:
+def _item_to_response(item: Item, include_private: bool = False) -> dict:
     return {
         "id": item.id,
         "title": item.title,
@@ -25,9 +26,9 @@ def _item_to_response(item: Item) -> dict:
         "status": item.status,
         "location": item.location,
         "date_event": item.date_event,
-        "contact_info": item.contact_info,
+        "contact_info": item.contact_info if include_private else None,
         "image_url": item.image_url,
-        "user_id": item.user_id,
+        "user_id": item.user_id if include_private else None,
         "is_approved": item.is_approved,
         "claims_count": len(item.claims) if item.claims else 0,
         "created_at": item.created_at,
@@ -77,6 +78,12 @@ def list_items(
     return [_item_to_response(item) for item in items]
 
 
+@router.get("/mine", response_model=List[ItemResponse])
+def list_my_items(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    items = db.query(Item).filter(Item.user_id == current_user.id).order_by(desc(Item.created_at)).all()
+    return [_item_to_response(item, include_private=True) for item in items]
+
+
 @router.get("/{item_id}", response_model=ItemResponse)
 def get_item(item_id: int, db: Session = Depends(get_db)):
     """Retrieve details of a specific item by ID."""
@@ -90,7 +97,11 @@ def get_item(item_id: int, db: Session = Depends(get_db)):
 
 
 @router.post("/", response_model=ItemResponse, status_code=status.HTTP_201_CREATED)
-def create_item(item_in: ItemCreate, db: Session = Depends(get_db)):
+def create_item(
+    item_in: ItemCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
     """Create a new lost or found item report."""
     item = Item(
         title=item_in.title.strip(),
@@ -101,16 +112,20 @@ def create_item(item_in: ItemCreate, db: Session = Depends(get_db)):
         date_event=item_in.date_event,
         contact_info=item_in.contact_info,
         image_url=item_in.image_url,
+        user_id=current_user.id,
         is_approved=True
     )
     db.add(item)
     db.commit()
     db.refresh(item)
-    return _item_to_response(item)
+    return _item_to_response(item, include_private=True)
 
 
 @router.post("/upload")
-def upload_item_image(file: UploadFile = File(...)):
+def upload_item_image(
+    file: UploadFile = File(...),
+    current_user: User = Depends(get_current_user),
+):
     """Upload photo of lost/found item."""
     allowed_extensions = {".jpg", ".jpeg", ".png", ".webp", ".gif"}
     ext = os.path.splitext(file.filename or "")[1].lower()
@@ -133,7 +148,12 @@ def upload_item_image(file: UploadFile = File(...)):
 
 
 @router.patch("/{item_id}", response_model=ItemResponse)
-def update_item(item_id: int, item_update: ItemUpdate, db: Session = Depends(get_db)):
+def update_item(
+    item_id: int,
+    item_update: ItemUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
     """Update fields of an existing item."""
     item = db.query(Item).filter(Item.id == item_id).first()
     if not item:
@@ -142,16 +162,22 @@ def update_item(item_id: int, item_update: ItemUpdate, db: Session = Depends(get
             detail=f"Item with ID {item_id} not found"
         )
 
+    is_admin = current_user.role == "admin"
+    if not is_admin and item.user_id != current_user.id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="You may only update your own items")
+
     update_data = item_update.model_dump(exclude_unset=True)
+    if not is_admin and {"status", "is_approved"}.intersection(update_data):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Only administrators may change item status or approval")
     for field, value in update_data.items():
         setattr(item, field, value)
 
     db.commit()
     db.refresh(item)
-    return _item_to_response(item)
+    return _item_to_response(item, include_private=True)
 
 
-@router.get("/{item_id}/claims", response_model=List[ClaimResponse])
+@router.get("/{item_id}/claims", response_model=List[ClaimResponse], dependencies=[Depends(require_admin)])
 def get_item_claims(item_id: int, db: Session = Depends(get_db)):
     """Retrieve all claims submitted for a specific item (Relationship traversal)."""
     item = db.query(Item).filter(Item.id == item_id).first()
@@ -169,6 +195,7 @@ def get_item_claims(item_id: int, db: Session = Depends(get_db)):
             "user_id": claim.user_id,
             "claimant_name": claim.claimant_name,
             "claimant_contact": claim.claimant_contact,
+            "proof_description": claim.proof_description,
             "status": claim.status,
             "created_at": claim.created_at,
             "updated_at": claim.updated_at

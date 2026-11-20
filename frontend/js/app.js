@@ -270,14 +270,14 @@ async function openSingleMatchModal(itemId) {
     openModal("matchModal");
 
     try {
-        const data = await api.getItemMatches(itemId, 30.0);
+        const data = await api.getItemMatches(itemId);
         const { target_item_title, target_item_status, matches } = data;
 
         if (!matches || matches.length === 0) {
             container.innerHTML = `
                 <div style="text-align: center; padding: 2.5rem 1rem;">
                     <div style="font-size: 2.5rem; margin-bottom: 0.75rem;">🔍</div>
-                    <h3 style="font-size: 1.15rem; margin-bottom: 0.5rem;">No AI matches found above 30%</h3>
+                    <h3 style="font-size: 1.15rem; margin-bottom: 0.5rem;">No sufficiently strong matches found</h3>
                     <p style="color: var(--text-muted); font-size: 0.9rem;">
                         Target: <strong>${escapeHtml(target_item_title)}</strong> (${target_item_status}).
                     </p>
@@ -317,14 +317,14 @@ async function loadGlobalMatches() {
     `;
 
     try {
-        const data = await api.getGlobalMatches(30.0, 25);
+        const data = await api.getGlobalMatches(null, 25);
         const { total_pairs_evaluated, matches_count, matches } = data;
 
         if (!matches || matches.length === 0) {
             list.innerHTML = `
                 <div style="text-align: center; padding: 3rem; background: var(--bg-card); border-radius: var(--radius-lg); border: 1px solid var(--border-color);">
                     <div style="font-size: 2.5rem; margin-bottom: 0.75rem;">✨</div>
-                    <h3>No pairs matched above the confidence threshold</h3>
+                    <h3>No pairs met the configured match thresholds</h3>
                     <p style="color: var(--text-muted); font-size: 0.9rem; margin-top: 0.25rem;">
                         Total evaluated pairs: ${total_pairs_evaluated}
                     </p>
@@ -336,7 +336,7 @@ async function loadGlobalMatches() {
         list.innerHTML = `
             <div style="display: flex; justify-content: space-between; align-items: center; color: var(--text-secondary); font-size: 0.9rem; padding: 0 0.5rem;">
                 <span>Evaluated <strong>${total_pairs_evaluated}</strong> lost/found combinations</span>
-                <span>Found <strong>${matches_count}</strong> strong candidate pairs</span>
+                <span>Found <strong>${matches_count}</strong> candidate pairs for human review</span>
             </div>
             ${matches.map(m => renderMatchCard(m, "lost")).join("")}
         `;
@@ -365,7 +365,7 @@ function renderMatchCard(m, currentContextStatus = "lost") {
                     </span>
                     <h4 style="font-size: 1.05rem; font-weight: 700; margin-top: 0.1rem;">${escapeHtml(candidateTitle)}</h4>
                 </div>
-                <span class="score-badge">${m.final_score}% Match</span>
+                <span class="score-badge">${Number(m.final_score).toFixed(1)} Signal Score</span>
             </div>
             
             <div style="font-size: 0.85rem; color: var(--text-secondary);">
@@ -404,6 +404,10 @@ function attachMatchCardActionListeners() {
 // 4. CLAIM MODAL & SUBMISSION
 // -------------------------------------------------------------
 function openClaimModal(itemId, itemTitle) {
+    if (!auth.isAuthenticated()) {
+        window.location.href = "login.html";
+        return;
+    }
     const itemTitleEl = document.getElementById("claimItemTitle");
     const itemIdInput = document.getElementById("claimItemId");
 
@@ -506,12 +510,27 @@ function setupChatAssistant() {
 // 6. EVENT LISTENERS SETUP
 // -------------------------------------------------------------
 function setupEventListeners() {
+    document.getElementById("navBrowseLink")?.addEventListener("click", (event) => {
+        event.preventDefault();
+        document.querySelector(".tab-btn[data-status='all']")?.click();
+        document.getElementById("browse")?.scrollIntoView({ behavior: "smooth" });
+        history.replaceState(null, "", "#browse");
+    });
+    const navReportBtn = document.getElementById("navReportBtn");
+    navReportBtn?.addEventListener("click", () => document.getElementById("reportLostBtn")?.click());
+    const navAiMatchesBtn = document.getElementById("navAiMatchesBtn");
+    navAiMatchesBtn?.addEventListener("click", () => document.getElementById("aiMatchesTabBtn")?.click());
+
     // Report Modal buttons
     const reportLostBtn = document.getElementById("reportLostBtn");
     const reportFoundBtn = document.getElementById("reportFoundBtn");
 
     if (reportLostBtn) {
         reportLostBtn.addEventListener("click", () => {
+            if (!auth.isAuthenticated()) {
+                window.location.href = "login.html";
+                return;
+            }
             document.getElementById("itemStatus").value = "lost";
             document.getElementById("reportModalTitle").textContent = "📢 Report a Lost Item";
             openModal("reportModal");
@@ -520,6 +539,10 @@ function setupEventListeners() {
 
     if (reportFoundBtn) {
         reportFoundBtn.addEventListener("click", () => {
+            if (!auth.isAuthenticated()) {
+                window.location.href = "login.html";
+                return;
+            }
             document.getElementById("itemStatus").value = "found";
             document.getElementById("reportModalTitle").textContent = "🎁 Report a Found Item";
             openModal("reportModal");
@@ -623,6 +646,33 @@ function setupEventListeners() {
 
     // Report Form Submission (POST /api/items/)
     const reportForm = document.getElementById("reportForm");
+    const imageInput = document.getElementById("itemImage");
+    const imagePreview = document.getElementById("itemImagePreview");
+    let imagePreviewUrl = null;
+    const clearImagePreview = () => {
+        if (imagePreviewUrl) URL.revokeObjectURL(imagePreviewUrl);
+        imagePreviewUrl = null;
+        if (imagePreview) {
+            imagePreview.replaceChildren();
+            imagePreview.hidden = true;
+        }
+    };
+    imageInput?.addEventListener("change", () => {
+        clearImagePreview();
+        const file = imageInput.files?.[0];
+        if (!file || !imagePreview) return;
+        if (!file.type.startsWith("image/")) {
+            showToast("Choose an image file to preview.", "error");
+            imageInput.value = "";
+            return;
+        }
+        imagePreviewUrl = URL.createObjectURL(file);
+        const image = document.createElement("img");
+        image.src = imagePreviewUrl;
+        image.alt = "Selected item photo preview";
+        imagePreview.append(image);
+        imagePreview.hidden = false;
+    });
     if (reportForm) {
         reportForm.addEventListener("submit", async (e) => {
             e.preventDefault();
@@ -653,6 +703,7 @@ function setupEventListeners() {
                 showToast(`Report #${createdItem.id} submitted successfully!`);
                 closeModal("reportModal");
                 reportForm.reset();
+                clearImagePreview();
 
                 // Switch back to browse view and refresh list
                 const allTab = document.querySelector(".tab-btn[data-status='all']");
@@ -700,8 +751,9 @@ function setupEventListeners() {
 }
 
 // App Initialization
-document.addEventListener("DOMContentLoaded", () => {
+document.addEventListener("DOMContentLoaded", async () => {
     initTheme();
+    await auth.initialize();
     auth.updateNavAuth();
     setupEventListeners();
     setupChatAssistant();

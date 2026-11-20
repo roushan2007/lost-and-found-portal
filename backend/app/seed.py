@@ -1,10 +1,6 @@
-import sys
-import os
 from sqlalchemy.orm import Session
-from datetime import datetime, timezone
 
-from .database import SessionLocal, engine, Base
-from .models import Item, Claim, User
+from .models import Item, Claim
 
 # Sample College Campus Seed Data
 SAMPLE_ITEMS = [
@@ -173,9 +169,6 @@ def seed_database(db: Session) -> dict:
     Idempotent database seeding.
     Checks whether records exist before inserting to avoid duplicates on multiple executions.
     """
-    # Ensure tables exist
-    Base.metadata.create_all(bind=engine)
-
     items_seeded = 0
     items_skipped = 0
     claims_seeded = 0
@@ -251,12 +244,3 @@ def seed_database(db: Session) -> dict:
         "claims_skipped": claims_skipped,
         "message": f"Seeding complete: {items_seeded} items added ({items_skipped} skipped), {claims_seeded} claims added ({claims_skipped} skipped)."
     }
-
-
-if __name__ == "__main__":
-    db = SessionLocal()
-    try:
-        result = seed_database(db)
-        print(result["message"])
-    finally:
-        db.close()

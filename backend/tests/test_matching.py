@@ -1,12 +1,14 @@
 import pytest
+import numpy as np
 from fastapi import HTTPException
+from types import SimpleNamespace
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 from app.database import Base
-from app.models import Item
+from app.models import Item, User
 from app.schemas import ItemCreate
-from app.routers.items import create_item
+from app.routers.items import create_item as create_item_route
 from app.routers.matches import get_item_matches, get_global_matches
 from app.services.matching import (
     format_item_text,
@@ -18,6 +20,15 @@ from app.services.matching import (
 TEST_DATABASE_URL = "sqlite:///:memory:"
 test_engine = create_engine(TEST_DATABASE_URL, connect_args={"check_same_thread": False})
 TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=test_engine)
+
+
+def create_item(*, item_in, db):
+    user = db.query(User).filter(User.role == "user").first()
+    if user is None:
+        user = User(email="matching@test.local", full_name="Matching Test", hashed_password="not-used", role="user")
+        db.add(user)
+        db.commit()
+    return create_item_route(item_in=item_in, db=db, current_user=user)
 
 
 @pytest.fixture(scope="function")
@@ -76,16 +87,14 @@ def test_similar_vs_unrelated_descriptions(db):
     result = get_item_matches(item_id=lost_airpods["id"], min_score=0.0, limit=10, db=db)
     matches = result["matches"]
 
-    assert len(matches) == 2
+    assert len(matches) == 1
     airpods_match = next(m for m in matches if m["found_item_id"] == found_airpods["id"])
-    umbrella_match = next(m for m in matches if m["found_item_id"] == found_umbrella["id"])
 
     # Semantic similarity of genuine match must be high (> 0.70)
     assert airpods_match["semantic_similarity"] > 0.70
-    # Semantic similarity of unrelated item must be low (< 0.40)
-    assert umbrella_match["semantic_similarity"] < 0.40
-    # Final composite score of genuine match must vastly exceed unrelated
-    assert airpods_match["final_score"] > umbrella_match["final_score"] + 35.0
+    # The unrelated umbrella is excluded because its category is incompatible.
+    assert all(m["found_item_id"] != found_umbrella["id"] for m in matches)
+    assert airpods_match["final_score"] >= 50.0
 
 
 # --- 2. Category and Location Signal Tests ---
@@ -246,3 +255,60 @@ def test_global_matches_endpoint(db):
     # Check matches are sorted descending by final score
     scores = [m["final_score"] for m in res["matches"]]
     assert scores == sorted(scores, reverse=True)
+
+
+def test_same_type_and_incompatible_category_candidates_are_not_matched(monkeypatch):
+    from app.services import matching
+
+    target = SimpleNamespace(status="lost", category="Books", title="Blue notebook", description="College ruled notebook")
+    same_type = SimpleNamespace(status="lost", category="Books", title="Notebook", description="Paper notes")
+    incompatible = SimpleNamespace(status="found", category="Electronics", title="Blue notebook", description="College ruled notebook")
+
+    class ModelMustNotRun:
+        def encode(self, *args, **kwargs):
+            raise AssertionError("filtered candidates must not be embedded")
+
+    monkeypatch.setattr(matching, "get_sentence_transformer", lambda: ModelMustNotRun())
+    assert matching.find_matches_for_item(target, [same_type], min_score=0) == []
+    assert matching.find_matches_for_item(target, [incompatible], min_score=0) == []
+    assert matching.find_all_matches([target], [same_type], min_score=0) == []
+
+
+def test_weak_semantic_similarity_is_filtered_even_when_category_matches(monkeypatch):
+    from app.services import matching
+
+    target = SimpleNamespace(id=1, status="lost", category="Books", title="Blue notebook", description="A ruled notebook with a paper cover", location="Library")
+    candidate = SimpleNamespace(id=2, status="found", category="Books", title="Chemistry textbook", description="A chemistry textbook with a hard cover", location="Chemistry Lab")
+
+    class FixedSimilarityModel:
+        def __init__(self):
+            self.calls = 0
+
+        def encode(self, texts, **kwargs):
+            self.calls += 1
+            if self.calls == 1:
+                return np.array([[1.0, 0.0]])
+            similarity = 0.39
+            return np.array([[similarity, np.sqrt(1 - similarity ** 2)]])
+
+    monkeypatch.setattr(matching, "get_sentence_transformer", lambda: FixedSimilarityModel())
+    assert matching.find_matches_for_item(target, [candidate], min_score=0) == []
+
+
+def test_only_active_lost_or_found_targets_receive_match_candidates(db):
+    item = create_item(
+        item_in=ItemCreate(
+            title="Resolved notebook",
+            description="A notebook already resolved by an administrator.",
+            category="Books",
+            status="found",
+            location="Library",
+        ),
+        db=db,
+    )
+    db.query(Item).filter(Item.id == item["id"]).update({Item.status: "resolved"})
+    db.commit()
+
+    response = get_item_matches(item_id=item["id"], db=db)
+    assert response["matches_count"] == 0
+    assert response["matches"] == []
