@@ -168,6 +168,10 @@ export const api = {
         return request("/admin/stats");
     },
 
+    async deleteResolvedCase(itemId) {
+        return request(`/admin/items/${itemId}`, { method: "DELETE" });
+    },
+
     async updateItem(itemId, itemData) {
         return request(`/items/${itemId}`, {
             method: "PATCH",

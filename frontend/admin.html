@@ -112,6 +112,30 @@
                 </tbody>
             </table>
         </div>
+
+        <!-- Resolved Cases Section -->
+        <div class="section-header">
+            <h2>Resolved cases</h2>
+            <button id="refreshResolvedCasesBtn" class="btn btn-outline btn-sm">Refresh resolved</button>
+        </div>
+        <div class="admin-table-container">
+            <table class="admin-table">
+                <thead>
+                    <tr>
+                        <th>Title</th>
+                        <th>Category</th>
+                        <th>Location</th>
+                        <th>Date</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="resolvedCasesTableBody">
+                    <tr>
+                        <td colspan="5" style="text-align: center; color: var(--text-muted); padding: 2rem;">Loading resolved cases...</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
     </main>
 
     <!-- Footer -->
@@ -202,12 +226,13 @@
             const tbody = document.getElementById("itemsTableBody");
             try {
                 const items = await api.getItems();
-                if (!items || items.length === 0) {
-                    tbody.innerHTML = `<tr><td colspan="6" style="text-align: center; color: var(--text-muted); padding: 2rem;">No items currently in system.</td></tr>`;
+                const activeItems = (items || []).filter(item => item.status !== "resolved");
+                if (activeItems.length === 0) {
+                    tbody.innerHTML = `<tr><td colspan="6" style="text-align: center; color: var(--text-muted); padding: 2rem;">No active reported items.</td></tr>`;
                     return;
                 }
 
-                tbody.innerHTML = items.map(i => `
+                tbody.innerHTML = activeItems.map(i => `
                     <tr>
                         <td><strong>${escapeHtml(i.title)}</strong></td>
                         <td>${escapeHtml(i.category)}</td>
@@ -227,6 +252,7 @@
                             await api.updateItem(id, { status: "resolved" });
                             showToast("Item marked as resolved!");
                             loadItems();
+                            loadResolvedCases();
                             loadStats();
                         } catch (err) {
                             showToast(err.message || "Failed to update item", "error");
@@ -239,6 +265,47 @@
             }
         }
 
+        async function loadResolvedCases() {
+            const tbody = document.getElementById("resolvedCasesTableBody");
+            try {
+                const cases = await api.getItems({ status: "resolved" });
+                if (!cases || cases.length === 0) {
+                    tbody.innerHTML = `<tr><td colspan="5" style="text-align: center; color: var(--text-muted); padding: 2rem;">No resolved cases.</td></tr>`;
+                    return;
+                }
+
+                tbody.innerHTML = cases.map(item => `
+                    <tr>
+                        <td><strong>${escapeHtml(item.title)}</strong></td>
+                        <td>${escapeHtml(item.category)}</td>
+                        <td>${escapeHtml(item.location)}</td>
+                        <td>${escapeHtml(item.date_event || "N/A")}</td>
+                        <td><button class="btn btn-danger btn-sm btn-delete-resolved-case" data-id="${Number(item.id)}">Delete</button></td>
+                    </tr>
+                `).join("");
+
+                tbody.querySelectorAll(".btn-delete-resolved-case").forEach(button => {
+                    button.addEventListener("click", async () => {
+                        const id = button.getAttribute("data-id");
+                        const title = cases.find(item => String(item.id) === id)?.title || "this case";
+                        if (!window.confirm(`Are you sure you want to permanently delete '${title}'?`)) return;
+
+                        button.disabled = true;
+                        try {
+                            await api.deleteResolvedCase(id);
+                            showToast("Resolved case deleted successfully.");
+                            await Promise.all([loadResolvedCases(), loadItems(), loadStats()]);
+                        } catch (err) {
+                            button.disabled = false;
+                            showToast(err.message || "Failed to delete resolved case.", "error");
+                        }
+                    });
+                });
+            } catch (err) {
+                tbody.innerHTML = `<tr><td colspan="5" style="text-align: center; color: var(--danger); padding: 2rem;">Error loading resolved cases.</td></tr>`;
+            }
+        }
+
         function escapeHtml(str) {
             if (!str) return "";
             const div = document.createElement("div");
@@ -248,11 +315,13 @@
 
         document.getElementById("refreshClaimsBtn").addEventListener("click", loadClaims);
         document.getElementById("refreshItemsBtn").addEventListener("click", loadItems);
+        document.getElementById("refreshResolvedCasesBtn").addEventListener("click", loadResolvedCases);
 
         // Initial fetch
         loadStats();
         loadClaims();
         loadItems();
+        loadResolvedCases();
     </script>
 </body>
 </html>

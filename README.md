@@ -25,7 +25,7 @@ The first model-backed AI match request may download the Sentence Transformers m
 
 Edit `backend/.env` before starting the API:
 
-- `DATABASE_URL`: SQLite database path. Keep the same value when running Alembic and Uvicorn.
+- `DATABASE_URL`: SQLite database path. Relative SQLite paths resolve from `backend/`, regardless of the PowerShell working directory. The default points to the existing project-root `lost_and_found.db`; Alembic and FastAPI use the same normalized URL.
 - `CORS_ORIGINS`: comma-separated exact browser origins, including scheme and port, such as `http://localhost:3000,http://127.0.0.1:3000`.
 - `SESSION_TTL_MINUTES`: server-side session lifetime (default 480 minutes).
 - `MATCH_MIN_SCORE`: minimum weighted AI ranking score from 0 to 100 (default 50).

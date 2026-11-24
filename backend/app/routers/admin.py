@@ -1,5 +1,6 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy import func
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..database import get_db
@@ -28,3 +29,34 @@ def get_admin_statistics(db: Session = Depends(get_db)):
         "resolved_items": item_counts.get("resolved", 0),
         "pending_claims": pending_claims,
     }
+
+
+@router.delete("/items/{item_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_resolved_case(item_id: int, db: Session = Depends(get_db)):
+    """Delete one resolved item only when doing so will preserve all claims."""
+    item = db.query(Item).filter(Item.id == item_id).first()
+    if item is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Case not found")
+    if item.status != "resolved":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Only resolved cases can be deleted",
+        )
+
+    has_claims = db.query(Claim.id).filter(Claim.item_id == item_id).first()
+    if has_claims:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="This case has associated claims and cannot be deleted without removing claim records",
+        )
+
+    db.delete(item)
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="This case cannot be deleted while related records exist",
+        ) from exc
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
