@@ -16,7 +16,7 @@
                 <span>Lost &amp; Found <span class="admin-brand-suffix">/ Admin</span></span>
             </a>
             <div class="nav-actions">
-                <button id="themeToggle" class="theme-toggle" title="Toggle Theme">
+                <button id="themeToggle" class="theme-toggle" title="Toggle Theme" aria-label="Toggle Theme">
                     <span id="themeIcon">🌙</span>
                 </button>
                 <a href="index.html" class="btn btn-outline btn-sm">Public Portal</a>
@@ -68,7 +68,7 @@
             <h2>Claims review</h2>
             <button id="refreshClaimsBtn" class="btn btn-outline btn-sm">Refresh claims</button>
         </div>
-        <div class="admin-table-container">
+        <div class="admin-table-container" role="region" aria-label="Claims review table" tabindex="0">
             <table class="admin-table">
                 <thead>
                     <tr>
@@ -93,7 +93,7 @@
             <h2>Reported items</h2>
             <button id="refreshItemsBtn" class="btn btn-outline btn-sm">Refresh items</button>
         </div>
-        <div class="admin-table-container">
+        <div class="admin-table-container" role="region" aria-label="Reported items table" tabindex="0">
             <table class="admin-table">
                 <thead>
                     <tr>
@@ -118,7 +118,7 @@
             <h2>Resolved cases</h2>
             <button id="refreshResolvedCasesBtn" class="btn btn-outline btn-sm">Refresh resolved</button>
         </div>
-        <div class="admin-table-container">
+        <div class="admin-table-container" role="region" aria-label="Resolved cases table" tabindex="0">
             <table class="admin-table">
                 <thead>
                     <tr>
@@ -151,6 +151,9 @@
         import { auth } from "./js/auth.js";
         import { showToast } from "./js/app.js";
         import { loadAdminStats } from "./js/adminStats.mjs";
+        import { initializeTheme } from "./js/theme.mjs";
+
+        initializeTheme();
 
         // Admin Access Guard
         if (!await auth.requireAdmin()) {
@@ -188,7 +191,7 @@
                             <span style="font-size: 0.75rem; font-weight: 700; padding: 2px 8px; border-radius: 9999px; background: ${
                                 c.status === 'approved' ? 'var(--success)' : c.status === 'rejected' ? 'var(--danger)' : 'var(--warning)'
                             }; color: #fff; text-transform: uppercase;">
-                                ${c.status}
+                                ${escapeHtml(c.status)}
                             </span>
                         </td>
                         <td>

@@ -1,0 +1,34 @@
+{
+  "scripts": {
+    "start:node-backend": "node backend-node/src/server.js",
+    "start:node-backend:dev": "node -e \"process.env.NODE_ENV='development'; require('./backend-node/src/server').startServer()\"",
+    "start:node-backend:prod": "node -e \"process.env.NODE_ENV='production'; require('./backend-node/src/server').startServer()\"",
+    "start:frontend:dev": "py -3.14 -m http.server --bind 127.0.0.1 3000 --directory frontend",
+    "prisma:dev": "node backend-node/scripts/run-prisma.js",
+    "build": "node backend-node/scripts/run-prisma.js generate && node --check backend-node/src/server.js && node --check backend-node/src/config/prisma.js && node --check backend-node/src/cli/seed-demo.js",
+    "test:node-backend": "node --require ./backend-node/tests/test-environment.js --test backend-node/tests/*.test.js",
+    "create:node-admin": "node backend-node/src/cli/create-admin.js",
+    "seed:demo:dev": "node -e \"process.env.NODE_ENV='development'; require('./backend-node/src/cli/seed-demo').main()\""
+  },
+  "dependencies": {
+    "@neon/config": "^1.14.13",
+    "@neon/env": "^2.1.16",
+    "@neondatabase/serverless": "^1.2.2",
+    "@prisma/adapter-neon": "^7.10.1",
+    "@prisma/client": "^7.10.1",
+    "argon2": "^0.45.2",
+    "cookie-parser": "^1.4.7",
+    "cors": "^2.8.6",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "mongoose": "^9.13.1",
+    "multer": "^2.5.0",
+    "validator": "^13.15.35"
+  },
+  "devDependencies": {
+    "prisma": "^7.10.1"
+  },
+  "overrides": {
+    "effect": "3.22.1"
+  }
+}

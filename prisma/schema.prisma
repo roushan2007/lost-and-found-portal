@@ -1,0 +1,92 @@
+// PostgreSQL model for the Campus Lost & Found Portal.
+// Keep database table/column names mapped to the existing SQLAlchemy schema.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id             Int       @id @default(autoincrement())
+  email          String    @unique(map: "ix_users_email") @db.VarChar(255)
+  fullName       String    @map("full_name") @db.VarChar(100)
+  hashedPassword String    @map("hashed_password") @db.VarChar(255)
+  // Nullable to match the existing project-root SQLite database.
+  role           String?   @default("user") @db.VarChar(20)
+  createdAt      DateTime? @default(now()) @map("created_at") @db.Timestamp(6)
+
+  items    Item[]
+  claims   Claim[]
+  sessions UserSession[]
+
+  @@map("users")
+}
+
+model UserSession {
+  id        Int       @id @default(autoincrement())
+  userId    Int       @map("user_id")
+  tokenHash String    @unique(map: "uq_user_sessions_token_hash") @map("token_hash") @db.VarChar(64)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamp(6)
+  expiresAt DateTime  @map("expires_at") @db.Timestamp(6)
+  revokedAt DateTime? @map("revoked_at") @db.Timestamp(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([userId], map: "ix_user_sessions_user_id")
+  @@index([expiresAt], map: "ix_user_sessions_expires_at")
+  @@map("user_sessions")
+}
+
+model Item {
+  id          Int       @id @default(autoincrement())
+  title       String    @db.VarChar(150)
+  description String    @db.Text
+  category    String    @db.VarChar(50)
+  // Nullable to match the existing database; API validation restricts known values.
+  status      String?   @default("lost") @db.VarChar(20)
+  location    String    @db.VarChar(150)
+  dateEvent   String?   @map("date_event") @db.VarChar(50)
+  imageUrl    String?   @map("image_url") @db.VarChar(255)
+  contactInfo String?   @map("contact_info") @db.VarChar(150)
+  userId      Int?      @map("user_id")
+  isApproved  Boolean?  @default(true) @map("is_approved")
+  createdAt   DateTime? @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt   DateTime? @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
+
+  reporter User?   @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  claims   Claim[]
+
+  @@index([title], map: "ix_items_title")
+  @@index([category], map: "ix_items_category")
+  @@index([status], map: "ix_items_status")
+  @@map("items")
+}
+
+model Claim {
+  id                 Int       @id @default(autoincrement())
+  itemId             Int       @map("item_id")
+  userId             Int?      @map("user_id")
+  claimantName       String    @map("claimant_name") @db.VarChar(100)
+  claimantContact    String    @map("claimant_contact") @db.VarChar(150)
+  proofDescription   String    @map("proof_description") @db.Text
+  // Nullable to match legacy records; API validation restricts known values.
+  status             String?   @default("pending") @db.VarChar(20)
+  previousItemStatus String?   @map("previous_item_status") @db.VarChar(20)
+  createdAt          DateTime? @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt          DateTime? @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
+
+  item     Item  @relation(fields: [itemId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  claimant User? @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  // These match the claim filters/orderings used by the original routers:
+  // item/status transition checks, a user's claims sorted by creation time,
+  // admin status-filtered lists, and unfiltered admin lists.
+  @@index([itemId, status], map: "ix_claims_item_id_status")
+  @@index([userId, createdAt], map: "ix_claims_user_id_created_at")
+  @@index([status, createdAt], map: "ix_claims_status_created_at")
+  @@index([createdAt], map: "ix_claims_created_at")
+  @@map("claims")
+}

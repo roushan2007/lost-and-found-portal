@@ -88,6 +88,7 @@
         import { api } from "./js/api.js";
         import { auth } from "./js/auth.js";
         import { showToast } from "./js/app.js";
+        import { initializeTheme } from "./js/theme.mjs";
 
         const loginReason = new URLSearchParams(window.location.search).get("reason");
         if (loginReason === "session-expired") {
@@ -96,18 +97,7 @@
             showToast("Sign in with an administrator account to continue.", "error");
         }
 
-        // Theme
-        const savedTheme = localStorage.getItem("app_theme") || "light";
-        document.documentElement.setAttribute("data-theme", savedTheme);
-        document.getElementById("themeIcon").textContent = savedTheme === "dark" ? "☀️" : "🌙";
-
-        document.getElementById("themeToggle").addEventListener("click", () => {
-            const current = document.documentElement.getAttribute("data-theme");
-            const next = current === "dark" ? "light" : "dark";
-            document.documentElement.setAttribute("data-theme", next);
-            localStorage.setItem("app_theme", next);
-            document.getElementById("themeIcon").textContent = next === "dark" ? "☀️" : "🌙";
-        });
+        initializeTheme();
 
         // Tabs
         const loginTabBtn = document.getElementById("loginTabBtn");

@@ -49,11 +49,11 @@ The command prompts for the administrator name, email and password without echoi
 In a second PowerShell window:
 
 ```powershell
-cd D:\lost_and_Found\lost-and-found-portal\frontend
-py -3.14 -m http.server 3000
+cd D:\lost_and_Found\lost-and-found-portal
+npm.cmd run start:frontend:dev
 ```
 
-Open `http://localhost:3000`. The frontend defaults to the API host on port 8000. To override it for another deployment, set `window.API_BASE_URL` to the API base ending in `/api` before loading `frontend/js/api.js`. Configure that origin in backend `CORS_ORIGINS`. For cross-site production hosting, use HTTPS on both frontend and API.
+Open `http://127.0.0.1:3000`. The frontend defaults to the local Node API on port 3001. To override it for another deployment, set `window.API_BASE_URL` to the API base ending in `/api` before loading `frontend/js/api.js`. Configure that origin in backend `CORS_ORIGINS`. For cross-site production hosting, use HTTPS on both frontend and API.
 
 ## Database migrations
 
@@ -78,3 +78,25 @@ git diff --check
 ```
 
 The suite includes unit/API and isolated live-server HTTP integration coverage.
+
+## Node backend AI matching service (migration phase)
+
+The Node matching routes call a separate private FastAPI service. That service imports the existing `app.services.matching` implementation and keeps its `all-MiniLM-L6-v2` model cached in process memory. It does not connect to either database and has no browser CORS or interactive API documentation. The Node API sends only item IDs, titles, descriptions, categories, statuses, locations, and approval flags; it does not send contact details or claim data.
+
+For local development, set the same random `MATCHING_SERVICE_TOKEN` (at least 32 characters) in `backend-node/.env` and `backend/matching_service_api/.env`; these local environment files must not be committed. Set `MATCHING_SERVICE_URL=http://127.0.0.1:8100` in `backend-node/.env`. The final score threshold is configured on the Node API with `MATCH_MIN_SCORE` (default `50`); the Python service uses `MATCH_MIN_SEMANTIC_SIMILARITY` (default `0.40`). Both retain the existing score semantics: a ranking signal, not an ownership probability.
+
+Start the private Python service in one PowerShell window:
+
+```powershell
+cd D:\lost_and_Found\lost-and-found-portal\backend
+.\.venv\Scripts\python.exe -m uvicorn matching_service_api.main:app --host 127.0.0.1 --port 8100
+```
+
+Start the Node API in another window from the project root:
+
+```powershell
+cd D:\lost_and_Found\lost-and-found-portal
+npm.cmd run start:node-backend
+```
+
+The Python service binds to loopback by default. For separately hosted services, use a private network and HTTPS for `MATCHING_SERVICE_URL`; the Node configuration rejects non-loopback HTTP URLs. This phase does not switch the frontend away from FastAPI.

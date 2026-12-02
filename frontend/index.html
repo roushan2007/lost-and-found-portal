@@ -222,6 +222,19 @@
         </div>
     </div>
 
+    <!-- Student Claim Status Modal -->
+    <div id="myClaimsModal" class="modal-overlay">
+        <div class="modal-content">
+            <button class="modal-close" aria-label="Close my claims">&times;</button>
+            <h2 class="modal-title">My Claims</h2>
+            <p class="claim-status-intro">Check the latest review status for your submitted claims.</p>
+            <div id="myClaimsContent" class="claim-status-list" aria-live="polite"></div>
+            <div class="claim-status-actions">
+                <button type="button" class="btn btn-outline modal-cancel">Close</button>
+            </div>
+        </div>
+    </div>
+
     <!-- AI Match Results Modal (Single Item) -->
     <div id="matchModal" class="modal-overlay">
         <div class="modal-content">
@@ -260,7 +273,7 @@
     <!-- Footer -->
     <footer>
         <div class="container">
-            <p>&copy; 2026 Campus Lost and Found Portal. Integrated with FastAPI & Sentence Transformers.</p>
+            <p>&copy; 2026 Campus Lost and Found Portal. Node.js API · Python semantic matching.</p>
         </div>
     </footer>
 

@@ -312,3 +312,70 @@ def test_only_active_lost_or_found_targets_receive_match_candidates(db):
     response = get_item_matches(item_id=item["id"], db=db)
     assert response["matches_count"] == 0
     assert response["matches"] == []
+
+
+def test_category_compatibility_keeps_other_unspecified_and_rejects_different_specific_categories():
+    from app.services.matching import are_categories_compatible
+
+    assert are_categories_compatible("Books", " books ")
+    assert are_categories_compatible("Other", "Electronics")
+    assert are_categories_compatible(None, "Keys")
+    assert not are_categories_compatible("Books", "Electronics")
+
+
+def test_semantic_cutoff_and_weighted_final_score_threshold(monkeypatch):
+    from app.services import matching
+
+    target = SimpleNamespace(id=1, status="lost", category="Books", title="Blue notebook", description="Ruled notebook", location="Main Library")
+    candidate = SimpleNamespace(id=2, status="found", category="Books", title="Notebook", description="Blue ruled paper notebook", location="Main Library")
+
+    class FixedSimilarityModel:
+        def __init__(self, similarity):
+            self.similarity = similarity
+            self.calls = 0
+
+        def encode(self, texts, **kwargs):
+            self.calls += 1
+            if self.calls == 1:
+                return np.array([[1.0, 0.0]])
+            return np.array([[self.similarity, np.sqrt(1 - self.similarity ** 2)]])
+
+    monkeypatch.setattr(matching, "MATCH_MIN_SEMANTIC_SIMILARITY", 0.40)
+    monkeypatch.setattr(matching, "get_sentence_transformer", lambda: FixedSimilarityModel(0.39))
+    assert matching.find_matches_for_item(target, [candidate], min_score=0) == []
+
+    monkeypatch.setattr(matching, "get_sentence_transformer", lambda: FixedSimilarityModel(0.40))
+    match = matching.find_matches_for_item(target, [candidate], min_score=58)
+    assert len(match) == 1
+    assert match[0]["final_score"] == 58.0
+    assert matching.find_matches_for_item(target, [candidate], min_score=58.01) == []
+
+
+def test_matches_are_ranked_by_final_score_and_honor_result_limit(monkeypatch):
+    from app.services import matching
+
+    target = SimpleNamespace(id=1, status="lost", category="Books", title="Notebook", description="Paper notes", location="Library")
+    candidates = [
+        SimpleNamespace(id=2, status="found", category="Books", title="Candidate 2", description="Description", location="Library"),
+        SimpleNamespace(id=3, status="found", category="Books", title="Candidate 3", description="Description", location="Library"),
+        SimpleNamespace(id=4, status="found", category="Books", title="Candidate 4", description="Description", location="Library"),
+    ]
+
+    class RankedModel:
+        def __init__(self):
+            self.calls = 0
+
+        def encode(self, texts, **kwargs):
+            self.calls += 1
+            if self.calls == 1:
+                return np.array([[1.0, 0.0]])
+            similarities = [0.65, 0.90, 0.75]
+            return np.array([[score, np.sqrt(1 - score ** 2)] for score in similarities])
+
+    monkeypatch.setattr(matching, "MATCH_MIN_SEMANTIC_SIMILARITY", 0.40)
+    monkeypatch.setattr(matching, "get_sentence_transformer", lambda: RankedModel())
+    results = matching.find_matches_for_item(target, candidates, min_score=50, limit=2)
+    assert [result["found_item_id"] for result in results] == [3, 4]
+    assert [result["final_score"] for result in results] == sorted(
+        [result["final_score"] for result in results], reverse=True
+    )

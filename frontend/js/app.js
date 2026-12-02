@@ -1,5 +1,7 @@
 import { api } from "./api.js";
 import { auth } from "./auth.js";
+import { renderStudentClaims, renderStudentClaimsError } from "./claims.mjs";
+import { initializeTheme } from "./theme.mjs";
 
 // Global Filter State
 let currentFilter = {
@@ -11,31 +13,6 @@ let currentFilter = {
 
 let currentView = "items"; // "items" or "ai-matches"
 let loadedItemsCache = {};
-
-// Theme Management
-function initTheme() {
-    const savedTheme = localStorage.getItem("app_theme") || "light";
-    document.documentElement.setAttribute("data-theme", savedTheme);
-    updateThemeIcon(savedTheme);
-
-    const themeToggleBtn = document.getElementById("themeToggle");
-    if (themeToggleBtn) {
-        themeToggleBtn.addEventListener("click", () => {
-            const currentTheme = document.documentElement.getAttribute("data-theme");
-            const nextTheme = currentTheme === "dark" ? "light" : "dark";
-            document.documentElement.setAttribute("data-theme", nextTheme);
-            localStorage.setItem("app_theme", nextTheme);
-            updateThemeIcon(nextTheme);
-        });
-    }
-}
-
-function updateThemeIcon(theme) {
-    const iconSpan = document.getElementById("themeIcon");
-    if (iconSpan) {
-        iconSpan.textContent = theme === "dark" ? "☀️" : "🌙";
-    }
-}
 
 // Toast Notifications
 export function showToast(message, type = "success") {
@@ -77,6 +54,25 @@ function openModal(modalId) {
 function closeModal(modalId) {
     const modal = document.getElementById(modalId);
     if (modal) modal.classList.remove("active");
+}
+
+async function loadStudentClaims() {
+    const container = document.getElementById("myClaimsContent");
+    if (!container) return;
+    container.innerHTML = '<div class="match-card claim-status-card" role="status">Loading your claims…</div>';
+    openModal("myClaimsModal");
+
+    try {
+        const claims = await api.getMyClaims();
+        renderStudentClaims(container, claims);
+    } catch (error) {
+        if (error.status === 401) {
+            auth.clearSession();
+            window.location.href = "login.html?reason=session-expired";
+            return;
+        }
+        renderStudentClaimsError(container);
+    }
 }
 
 // -------------------------------------------------------------
@@ -161,7 +157,7 @@ async function loadItems() {
                 <div style="font-size: 2rem; margin-bottom: 0.5rem;">⚠️</div>
                 <strong>Unable to connect to backend API</strong>
                 <p style="font-size: 0.9rem; margin-top: 0.5rem; color: var(--text-secondary);">
-                    Ensure FastAPI is running on <code>http://127.0.0.1:8000</code>.
+                    Ensure the Node backend is running on <code>http://127.0.0.1:3001</code>.
                 </p>
             </div>
         `;
@@ -510,6 +506,8 @@ function setupChatAssistant() {
 // 6. EVENT LISTENERS SETUP
 // -------------------------------------------------------------
 function setupEventListeners() {
+    document.getElementById("myClaimsBtn")?.addEventListener("click", loadStudentClaims);
+
     document.getElementById("navBrowseLink")?.addEventListener("click", (event) => {
         event.preventDefault();
         document.querySelector(".tab-btn[data-status='all']")?.click();
@@ -752,7 +750,7 @@ function setupEventListeners() {
 
 // App Initialization
 document.addEventListener("DOMContentLoaded", async () => {
-    initTheme();
+    initializeTheme();
     await auth.initialize();
     auth.updateNavAuth();
     setupEventListeners();

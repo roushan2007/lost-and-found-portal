@@ -169,3 +169,6 @@ backend/.env
 # Uploads
 backend/uploads/*
 !backend/uploads/.gitkeep
+backend-node/uploads/*
+!backend-node/uploads/.gitkeep
+.neon

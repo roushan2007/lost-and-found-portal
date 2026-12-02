@@ -82,6 +82,7 @@ export const auth = {
                         <strong>${escapeHtml(user.full_name || user.email)}</strong>
                         ${user.role === "admin" ? '<span class="nav-role-badge">Admin</span>' : ""}
                     </span>
+                    ${user.role === "user" ? '<button id="myClaimsBtn" class="btn btn-outline btn-sm" type="button">My Claims</button>' : ""}
                     ${user.role === "admin" ? '<a href="admin.html" class="btn btn-outline btn-sm">Admin</a>' : ""}
                     <button id="logoutBtn" class="btn btn-outline btn-sm">Logout</button>
                 </div>
